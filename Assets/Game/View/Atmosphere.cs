@@ -11,6 +11,8 @@ namespace Hexpunk.View
     {
         public float Hour = 20.2f, DaySeconds = 300f;
         public bool ClockRuns = true;
+        /// Forces festival weather, for pictures.
+        public float Party;
         public float Night { get; private set; }
 
         Light sun;
@@ -142,9 +144,9 @@ namespace Hexpunk.View
         {
             game = g;
             float mood = g.Mood;
-            gloomTo = Mathf.Clamp01((0.52f - mood) * 3.4f);
+            gloomTo = Mathf.Clamp01((0.6f - mood) * 5f);
             partyTo = Mathf.Clamp01((mood - 0.74f) * 5f);
-            rainTo = Mathf.Clamp01((0.56f - mood) * 3f);
+            rainTo = Mathf.Clamp01((0.58f - mood) * 6f);
             if (g.Event != null && g.Turn >= g.Event.Starts)
             {
                 if (g.Event.Kind == Happening.NeonFestival) { partyTo = 1f; rainTo = 0f; }
@@ -161,6 +163,7 @@ namespace Hexpunk.View
 
         public void Burst(Vector3 at, Color color, int count, float speed, float size = 0.35f, float life = 1.1f)
         {
+            size *= Mathf.Max(1f, CameraRig.Distance / 65f);
             var e = new ParticleSystem.EmitParams();
             for (int i = 0; i < count; i++)
             {
@@ -195,7 +198,7 @@ namespace Hexpunk.View
             float dt = Time.deltaTime;
             if (ClockRuns) Hour = Mathf.Repeat(Hour + dt * 24f / DaySeconds, 24f);
             gloom = Mathf.MoveTowards(gloom, gloomTo, dt * 0.15f);
-            party = Mathf.MoveTowards(party, partyTo, dt * 0.2f);
+            party = Mathf.MoveTowards(party, Mathf.Max(partyTo, Party), dt * 0.2f);
             rainNow = Mathf.MoveTowards(rainNow, rainTo, dt * 0.15f);
             wet = Mathf.MoveTowards(wet, Mathf.Max(rainNow, 0.25f), dt * 0.1f);
             faction = Mathf.MoveTowards(faction, factionTo, dt * 0.1f);
@@ -255,14 +258,17 @@ namespace Hexpunk.View
             Color horizon = Color.Lerp(new Color(0.62f, 0.62f, 0.85f), new Color(0.2f, 0.03f, 0.3f), Night);
             horizon = Color.Lerp(horizon, new Color(0.95f, 0.22f, 0.45f), dusk * 0.8f);
             horizon = Color.Lerp(horizon, new Color(0.12f, 0.11f, 0.1f) * (1.3f - Night), gloom * 0.7f);
+            // The ruling faction colours the light over the horizon.
+            horizon = Color.Lerp(horizon, factionColor * Mathf.Lerp(0.8f, 0.3f, Night), faction * 0.4f);
             Color top = Color.Lerp(new Color(0.12f, 0.24f, 0.55f), new Color(0.012f, 0.008f, 0.045f), Night);
             top = Color.Lerp(top, new Color(0.16f, 0.05f, 0.3f), dusk * 0.7f);
             Color low = Color.Lerp(horizon * 0.32f, new Color(0.012f, 0.008f, 0.03f), 0.35f + Night * 0.35f);
             sky.SetColor("_Top", top); sky.SetColor("_Horizon", horizon); sky.SetColor("_Low", low);
             Shader.SetGlobalColor("_SeaColor", Color.Lerp(new Color(0.03f, 0.05f, 0.11f), new Color(0.008f, 0.008f, 0.025f), Night));
-            Shader.SetGlobalColor("_SeaGrid", Color.Lerp(new Color(0.95f, 0.08f, 0.75f), new Color(0.4f, 0.3f, 0.35f), gloom));
+            Shader.SetGlobalColor("_SeaGrid", Color.Lerp(new Color(0.95f, 0.08f, 0.75f), new Color(0.4f, 0.3f, 0.35f), gloom) * (1f - faction * 0.75f) + factionColor * (faction * 0.75f));
             RenderSettings.fogColor = Color.Lerp(low, horizon, 0.45f);
             Shader.SetGlobalVector("unity_FogColor", RenderSettings.fogColor);
+            Shader.SetGlobalVector("_HexHaze", RenderSettings.fogColor);
             float far = CameraRig.Distance;
             Shader.SetGlobalVector("unity_FogParams", new Vector4(far * 1.15f, 1f / (190f + far * 2f - gloom * 90f), 0, 0));
             RenderSettings.reflectionIntensity = 0.75f;
@@ -284,6 +290,8 @@ namespace Hexpunk.View
             grade.saturation.value = Mathf.Lerp(16f, -28f, gloom) + party * 8f;
             grade.postExposure.value = Mathf.Lerp(0.12f, 0.38f, Night);
             bloom.intensity.value = Mathf.Lerp(0.45f, 1.0f, Night) + party * 0.25f;
+            // The fringe grows toward the edges, so very wide screens need much less of it.
+            fringe.intensity.value = 0.06f * Mathf.Pow(1.78f / Mathf.Max(1.78f, cam.aspect), 2.5f);
             dof.focusDistance.value = CameraRig.Distance;
             dof.focalLength.value = Mathf.Lerp(62f, 92f, Mathf.InverseLerp(25f, 120f, CameraRig.Distance));
             dof.aperture.value = 3.2f;

@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using Hexpunk.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Hexpunk.View
 {
@@ -12,6 +14,18 @@ namespace Hexpunk.View
     public sealed class Shots : MonoBehaviour
     {
         public static bool Active { get; private set; }
+        /// True while the script plays with a virtual mouse and keyboard, through the same code as a person.
+        public static bool Hands { get; private set; }
+        Mouse mouse; Keyboard keys; Vector2 at;
+
+        void MouseState(int buttons, float wheel = 0f)
+        {
+            var s = new MouseState { position = at, scroll = new Vector2(0, wheel) };
+            if ((buttons & 1) != 0) s = s.WithButton(MouseButton.Left);
+            if ((buttons & 2) != 0) s = s.WithButton(MouseButton.Right);
+            InputSystem.QueueStateEvent(mouse, s);
+        }
+
         /// Holds a card over a place, every frame.
         public static Action Aim;
 
@@ -77,6 +91,42 @@ namespace Hexpunk.View
                             if (found) break; main.Do(pilot.Next(g2));
                         }
                         break;
+                    case "title": main.Title(); break;
+                    case "continue": main.ContinueSaved(); break;
+                    case "landmark":    // play on until a landmark stands, then look at it
+                        for (int i = 0; i < 900 && !main.Current.Over; i++)
+                        {
+                            Tile found = null;
+                            foreach (var t in main.Current.Board.Tiles) if (t.Card.Landmark != Landmark.None) found = t;
+                            if (found != null) { main.Rig.Target = Layout.World(found.Pos); break; }
+                            int slot = main.Current.Hand.FindIndex(c => c.Landmark != Landmark.None);
+                            if (slot >= 0) main.Do(Move.Place(slot, main.Current.Board.Frontier[main.Current.Board.Frontier.Count / 2], 0)); else main.Do(pilot.Next(main.Current));
+                            if (i % 6 == 0) yield return null;
+                        }
+                        break;
+                    case "hands":       // from here on, use the virtual mouse and keyboard
+                        Aim = null; Hands = true;
+                        mouse = InputSystem.AddDevice<Mouse>("Test mouse"); keys = InputSystem.AddDevice<Keyboard>("Test keyboard");
+                        mouse.MakeCurrent(); keys.MakeCurrent(); at = new Vector2(Screen.width / 2f, Screen.height / 2f); MouseState(0); yield return null; yield return null;
+                        break;
+                    case "move":        // move X Y, as a share of the screen from the top left
+                        at = new Vector2(F(p[1]) * Screen.width, (1f - F(p[2])) * Screen.height); MouseState(0);
+                        yield return null; yield return null; yield return null; break;
+                    case "spot":        // move to the best place for the selected card
+                    {
+                        var m2 = pilot.Next(main.Current); main.Rig.Target = Layout.World(m2.Pos); yield return new WaitForSeconds(1.2f);
+                        at = Camera.main.WorldToScreenPoint(Layout.World(m2.Pos)); MouseState(0); yield return null; yield return null;
+                        Debug.Log($"HEXPUNK spot slot {m2.Choice + 1} turn {m2.Rot} at {at.x:0},{at.y:0}"); break;
+                    }
+                    case "click": case "rclick":
+                        MouseState(p[0] == "click" ? 1 : 2); yield return null; yield return null; MouseState(0); yield return null; yield return null; yield return null; break;
+                    case "wheel": MouseState(0, F(p[1])); yield return null; MouseState(0); yield return null; break;
+                    case "key":
+                        InputSystem.QueueStateEvent(keys, new KeyboardState((Key)Enum.Parse(typeof(Key), p[1]))); yield return null; yield return null;
+                        InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return null; yield return null; break;
+                    case "state": Debug.Log($"HEXPUNK state [{string.Join(" ", p)}] {main.StateLine()}"); break;
+                    case "song": Debug.Log("HEXPUNK song " + Sound.NowPlaying); if (p.Length > 1) Sound.Skip(); break;
+                    case "party": main.Air.Party = 1f; break;
                     case "tilt": main.Rig.Tilt = F(p[1]); break;
                     case "wait": { float t = F(p[1]); while (t > 0f) { t -= Time.deltaTime; yield return null; } break; }
                     case "fps": { int n = Time.frameCount; float t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < 2f) yield return null; Debug.Log($"HEXPUNK fps {(Time.frameCount - n) / (Time.realtimeSinceStartup - t0):0} at {main.Current.Board.Tiles.Count} tiles"); break; }

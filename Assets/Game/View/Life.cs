@@ -85,8 +85,8 @@ namespace Hexpunk.View
             Fit(flyers, Mathf.Min(70, 3 + g.Board.Tiles.Count / 4), () => NewFlyer(7.5f, 15f, 0.05f));
             Fit(drones, Mathf.Min(60, g.Board.Tiles.Count / 3), () => NewFlyer(3f, 6f, 0.1f));
             int bad = 0;
-            foreach (var d in r.Districts) if (d.Type == Edge.Habitat && d.Happiness < 0.42f && d.Size > 2) bad++;
-            Fit(cops, Mathf.Min(14, bad * 2 + (r.Mood < 0.4f ? 2 : 0)), () => NewFlyer(3.6f, 4.6f, 0.05f));
+            foreach (var d in r.Districts) if (d.Type == Edge.Habitat && d.Happiness < 0.5f && d.Size > 2) bad++;
+            Fit(cops, Mathf.Min(14, bad * 2 + (r.Mood < 0.5f ? 3 : 0)), () => NewFlyer(3.6f, 4.6f, 0.05f));
             int joy = r.Mood > 0.72f ? Mathf.Min(40, (int)((r.Mood - 0.7f) * 1.3f * g.Board.Tiles.Count)) : 0;
             while (balloons.Count > joy) balloons.RemoveAt(balloons.Count - 1);
             while (balloons.Count < joy) { var p = Somewhere(); balloons.Add(new Vector4(p.x, R(8f, 13f), p.z, R(0, 6.28f))); }

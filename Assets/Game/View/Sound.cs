@@ -3,24 +3,45 @@ using UnityEngine;
 
 namespace Hexpunk.View
 {
-    /// Plays clips from Resources/Sound by name. A missing clip is simply silent.
+    /// Plays clips from Resources/Sound by name (a missing clip is simply silent) and shuffles the music:
+    /// every clip that starts with "music_" takes its turn and melts into the next one.
     public sealed class Sound : MonoBehaviour
     {
+        const float Crossfade = 9f;
         static Sound self;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         AudioSource[] voices; int next;
-        AudioSource good, bad, city, rain;
-        float musicLevel = 0.6f, soundLevel = 0.8f, mood = 0.6f, moodNow = 0.6f, rainNow;
+
+        sealed class Deck { public AudioSource Source; public AudioLowPassFilter Filter; public float Level; }
+        readonly Deck[] decks = new Deck[2];
+        int deck; float started;
+        readonly List<AudioClip> songs = new List<AudioClip>(), queue = new List<AudioClip>();
+        AudioClip last;
+
+        AudioSource city, rain;
+        float musicLevel = 0.6f, soundLevel = 0.8f, mood = 0.7f, moodNow = 0.7f, rainNow;
 
         public static float RainLevel;
+        public static string NowPlaying => self == null || self.decks[self.deck].Source.clip == null ? "-" : self.decks[self.deck].Source.clip.name;
 
         void Awake()
         {
             self = this;
-            foreach (var c in Resources.LoadAll<AudioClip>("Sound")) clips[c.name] = c;
+            foreach (var c in Resources.LoadAll<AudioClip>("Sound"))
+            {
+                clips[c.name] = c;
+                if (c.name.StartsWith("music_")) songs.Add(c);
+            }
             voices = new AudioSource[14];
             for (int i = 0; i < voices.Length; i++) voices[i] = gameObject.AddComponent<AudioSource>();
-            good = Loop("music_bright"); bad = Loop("music_dark"); city = Loop("city"); rain = Loop("rain");
+            for (int i = 0; i < 2; i++)
+            {
+                // A filter works on everything on its own object, so each deck gets one.
+                var go = new GameObject("Deck " + i);
+                go.transform.SetParent(transform, false);
+                decks[i] = new Deck { Source = go.AddComponent<AudioSource>(), Filter = go.AddComponent<AudioLowPassFilter>() };
+            }
+            city = Loop("city"); rain = Loop("rain");
             SetLevel("music", PlayerPrefs.GetFloat("music", 0.6f)); SetLevel("sound", PlayerPrefs.GetFloat("sound", 0.8f));
         }
 
@@ -42,14 +63,56 @@ namespace Hexpunk.View
             v.pitch = pitch; v.PlayOneShot(c, volume * self.soundLevel);
         }
 
+        /// Every song once before any repeats, and never the same one twice in a row.
+        AudioClip NextSong()
+        {
+            if (queue.Count == 0)
+            {
+                queue.AddRange(songs);
+                for (int i = queue.Count - 1; i > 0; i--) { int k = Random.Range(0, i + 1); (queue[i], queue[k]) = (queue[k], queue[i]); }
+                if (queue.Count > 1 && queue[0] == last) { queue.RemoveAt(0); queue.Add(last); }
+            }
+            last = queue[0];
+            queue.RemoveAt(0);
+            return last;
+        }
+
+        public static void Skip() { if (self != null && self.songs.Count > 0) self.StartNext(); }
+
+        void StartNext()
+        {
+            deck = 1 - deck;
+            started = Time.unscaledTime;
+            var d = decks[deck];
+            d.Source.clip = NextSong();
+            d.Source.time = 0f;
+            d.Source.Play();
+        }
+
         void Update()
         {
-            moodNow = Mathf.MoveTowards(moodNow, mood, Time.unscaledDeltaTime * 0.06f);
-            // Two pieces fade into each other, so the music follows how the city feels.
-            float bright = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.42f, 0.6f, moodNow));
-            good.volume = musicLevel * bright * 0.75f; bad.volume = musicLevel * (1f - bright) * 0.75f;
-            city.volume = soundLevel * 0.22f;
-            rainNow = Mathf.MoveTowards(rainNow, RainLevel, Time.unscaledDeltaTime * 0.3f);
+            float dt = Time.unscaledDeltaTime;
+            moodNow = Mathf.MoveTowards(moodNow, mood, dt * 0.05f);
+            if (songs.Count > 0)
+            {
+                var now = decks[deck].Source;
+                // Leave a new song a moment to start before deciding that it stopped.
+                if (now.clip == null || (!now.isPlaying && Time.unscaledTime - started > 3f) || now.time > now.clip.length - Crossfade) StartNext();
+                // Bright and open in a happy city, muffled as if behind a wall in a sad one.
+                float open = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.62f, moodNow));
+                float cutoff = Mathf.Lerp(900f, 21000f, open * open);
+                for (int i = 0; i < 2; i++)
+                {
+                    var d = decks[i];
+                    d.Level = Mathf.MoveTowards(d.Level, i == deck ? 1f : 0f, dt / Crossfade);
+                    // Sine curves keep the loudness even while two songs overlap.
+                    d.Source.volume = Mathf.Sin(d.Level * Mathf.PI * 0.5f) * musicLevel * 0.7f;
+                    d.Filter.cutoffFrequency = cutoff;
+                    if (d.Level <= 0f && i != deck && d.Source.isPlaying) d.Source.Stop();
+                }
+            }
+            city.volume = soundLevel * 0.2f;
+            rainNow = Mathf.MoveTowards(rainNow, RainLevel, dt * 0.3f);
             rain.volume = soundLevel * rainNow * 0.5f;
         }
     }

@@ -23,9 +23,9 @@ namespace Hexpunk.Core
         public static readonly float[] NeedWeight = { 0.20f, 0.20f, 0.13f, 0.17f, 0.15f, 0.15f };
         public static readonly int[] RoadReach = { 6, 5, 5, 5, 3 };
         public static readonly int[] MaglevReach = { 14, 12, 12, 12, 8 };
-        public const float MaxSmog = 0.5f;
+        public const float MaxSmog = 0.6f;
         /// Mood lost when everything around the homes clashes with them.
-        public const float MaxClutter = 0.36f;
+        public const float MaxClutter = 1.0f;
         /// Big cities expect more: demand doubles at this many people.
         public const float DemandDoubles = 5000f;
         public const int LandmarkRadius = 3;
@@ -340,7 +340,7 @@ namespace Hexpunk.Core
                 dirt += t.Card.Count(Edge.Industry) * t.Card.Power;
                 green += t.Card.Count(Edge.Park);
             }
-            return Clamp01((dirt - green * 0.7f) / (h.Size + 4f)) * Tuning.MaxSmog;
+            return Clamp01((dirt - green * 0.7f) / (h.Size + 7f)) * Tuning.MaxSmog;
         }
 
         /// Share of the homes' borders that face a different kind of district. Parks are always welcome.
@@ -357,7 +357,7 @@ namespace Hexpunk.Core
                     var e = o.At((d + 3) % 6);
                     if (!Edges.Matches(Edge.Habitat, e) && e != Edge.Park) clash++;
                 }
-            return borders == 0 ? 0f : Tuning.MaxClutter * clash / borders;
+            return Tuning.MaxClutter * clash / (borders + 5f);     // a single bad neighbour is no disaster
         }
 
         static float LandmarkUnits(Landmark l, Need need)

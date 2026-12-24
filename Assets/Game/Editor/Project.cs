@@ -22,7 +22,10 @@ namespace Hexpunk.EditorTools
         {
             KitBaker.Bake();
             Pipeline();
+            Audio();
             PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLCore });
             PlayerSettings.productName = "Hexpunk";
             PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -53,11 +56,27 @@ namespace Hexpunk.EditorTools
             Debug.Log("HEXPUNK set up");
         }
 
+        /// Long pieces stream from disk; short effects stay ready in memory.
+        static void Audio()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:AudioClip", new[] { "Assets/Game/Resources/Sound" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var imp = (AudioImporter)AssetImporter.GetAtPath(path);
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                var s = imp.defaultSampleSettings;
+                s.loadType = clip.length > 60f ? AudioClipLoadType.Streaming : clip.length > 8f ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+                s.compressionFormat = AudioCompressionFormat.Vorbis; s.quality = 0.8f;
+                imp.defaultSampleSettings = s;
+                imp.SaveAndReimport();
+            }
+        }
+
         static void Pipeline()
         {
             var urp = (UniversalRenderPipelineAsset)AssetDatabase.LoadMainAssetAtPath("Assets/Settings/PC_RPAsset.asset");
             urp.shadowDistance = 220f; urp.shadowCascadeCount = 4; urp.mainLightShadowmapResolution = 4096;
-            urp.supportsHDR = true; urp.msaaSampleCount = 1; urp.supportsCameraDepthTexture = true; urp.renderScale = 1f;
+            urp.supportsHDR = true; urp.msaaSampleCount = 4; urp.supportsCameraDepthTexture = true; urp.renderScale = 1f;
             EditorUtility.SetDirty(urp);
             GraphicsSettings.defaultRenderPipeline = urp;
             var data = (UniversalRendererData)AssetDatabase.LoadMainAssetAtPath("Assets/Settings/PC_Renderer.asset");

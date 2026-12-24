@@ -61,7 +61,7 @@ namespace Hexpunk.Core
                 case Edge.Commerce: return "Shops";
                 case Edge.Food: return "Farms";
                 case Edge.Fun: return "Nightlife";
-                case Edge.Park: return "Park";
+                case Edge.Park: return "Parks";
                 case Edge.Science: return "Labs";
                 case Edge.Road: return "Road";
                 case Edge.Maglev: return "Maglev";

@@ -120,7 +120,7 @@ namespace Hexpunk.View
             shown = g.Report;
             gauge.Value = g.Mood; gauge.MarkDirtyRepaint();
             gaugeNum.text = Pct(g.Mood);
-            verdict.text = Texts.Verdict(g.Verdict);
+            verdict.text = g.Turn < 10 ? "New town" : Texts.Verdict(g.Verdict);
             verdict.style.color = Palette.MoodColor(g.Mood);
             people.text = $"{g.Report.Pop:0} people\n{g.Points} points";
             Compare(null);
@@ -161,7 +161,7 @@ namespace Hexpunk.View
                     var b = Click(n, "", () => Decide(Move.Pick(MoveKind.Contract, k)), "choice");
                     var head = Text(b, Texts.Voice[(int)c.Faction], "bold"); head.style.color = Palette.Factions[(int)c.Faction];
                     Text(b, Texts.Goal(c), "wrap");
-                    Text(b, $"+{c.Cards} cards, {Texts.Faction[(int)c.Faction]} favor", "dim");
+                    Text(b, $"+{c.Cards} tiles, {Texts.Faction[(int)c.Faction]} favor", "dim");
                 }
             }
             if (g.TechOffer != null)
@@ -185,8 +185,8 @@ namespace Hexpunk.View
                 else if (market)
                 {
                     Text(n, Describe(g.Event.Card), "wrap", "dim");
-                    var buy = Click(n, $"Buy it for {CityEvent.Price} cards", () => Decide(Move.Pick(MoveKind.Market, 1)), "choice");
-                    if (g.Stack < CityEvent.Price) { buy.SetEnabled(false); buy.text = $"Needs {CityEvent.Price} cards in the stack, you have {g.Stack}"; }
+                    var buy = Click(n, $"Buy it for {CityEvent.Price} tiles", () => Decide(Move.Pick(MoveKind.Market, 1)), "choice");
+                    if (g.Stack < CityEvent.Price) { buy.SetEnabled(false); buy.text = $"Costs {CityEvent.Price} tiles, your stack has {g.Stack}"; }
                     Click(n, "No deal", () => Decide(Move.Pick(MoveKind.Market, 0)), "choice");
                 }
                 else Text(n, Turns("Ends in", g.Event.Ends - g.Turn), "dim");
@@ -201,7 +201,7 @@ namespace Hexpunk.View
                 fill.style.width = Length.Percent(100f * now / Mathf.Max(1, c.Target));
                 fill.style.backgroundColor = Palette.Factions[(int)c.Faction];
                 Text(row, $"{now}/{c.Target}", "need-val", "num");
-                Text(n, $"{Texts.Faction[(int)c.Faction]}: +{c.Cards} cards, {Turns("", c.Expires - g.Turn).Trim()} left", "dim");
+                Text(n, $"{Texts.Faction[(int)c.Faction]}: +{c.Cards} tiles. Ends in {c.Expires - g.Turn}", "dim");
             }
         }
 
@@ -363,8 +363,9 @@ namespace Hexpunk.View
             Choose(s, "Day length", "day", new[] { "2 min", "5 min", "10 min", "Stop" }, new[] { 120f, 300f, 600f, 0f }, 1);
             Choose(s, "Picture", "quality", new[] { "Fast", "Good", "Best" }, new[] { 0f, 1f, 2f }, 2);
             Choose(s, "Window", "window", new[] { "Full screen", "Window" }, new[] { 1f, 0f }, 0);
-            var keys = Text(s, "Left click: place    R or right click: turn    1-4: pick a card\nWASD: move    right drag or Q/E: orbit    wheel: zoom    H: hide everything", "dim", "wrap");
-            keys.style.marginTop = 22; keys.style.fontSize = 16;
+            var keys = Box(s, "keys");
+            foreach (var k in new[] { ("Left click", "place the tile"), ("R, right click", "turn it"), ("1 to 4", "pick a card"), ("W A S D", "move"), ("Right drag, Q E", "look around"), ("Wheel", "zoom"), ("H", "hide panels"), ("N", "next song") })
+            { var r = Box(keys, "key-row"); Text(r, k.Item1, "key-name"); Text(r, k.Item2, "dim"); }
             var row = Box(s, "row"); row.style.justifyContent = Justify.Center; row.style.marginTop = 20;
             Click(row, "Back", () => { Show(pause, false); Resume(); }, "big-btn").style.width = 230;
             pauseGame = Click(row, "Save and leave", () => { Show(pause, false); ToTitle(); }, "big-btn");
@@ -411,9 +412,9 @@ namespace Hexpunk.View
         public void ShowOver(Game g)
         {
             over.Clear(); Show(over, true);
-            over.style.justifyContent = Justify.FlexEnd;
+            over.style.alignItems = Align.FlexStart;
             var s = Box(over, "panel", "sheet");
-            s.style.marginBottom = 60;
+            s.style.marginLeft = Length.Percent(4);
             Text(s, "Your city is", "dim").style.unityTextAlign = TextAnchor.MiddleCenter;
             var big = Text(s, g.Verdict == Verdict.Utopia ? "A UTOPIA" : g.Verdict == Verdict.Dystopia ? "A DYSTOPIA" : Texts.Verdict(g.Verdict).ToUpperInvariant(), "sheet-title");
             big.style.color = Palette.MoodColor(g.Mood);
@@ -429,7 +430,7 @@ namespace Hexpunk.View
                 Text(row, Pct(g.Report.Needs[i]) + "%", "need-val", "num");
             }
             void Stat(string a, string b) { var r = Box(s, "stat"); Text(r, a, "dim"); Text(r, b, "num"); }
-            Stat("People", $"{g.Report.Pop:0}"); Stat("Tiles placed", g.Turn.ToString()); Stat("Perfect tiles", g.Perfects.ToString());
+            Box(s).style.height = 12; Stat("People", $"{g.Report.Pop:0}"); Stat("Tiles placed", g.Turn.ToString()); Stat("Perfect tiles", g.Perfects.ToString());
             Stat("Contracts done", g.ContractsDone.ToString()); Stat("Points", g.Points.ToString());
             var buttons = Box(s, "row"); buttons.style.justifyContent = Justify.Center; buttons.style.marginTop = 16;
             Click(buttons, "New city", () => { Show(over, false); NewGame(); }, "big-btn").style.width = 230;

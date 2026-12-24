@@ -71,7 +71,7 @@ namespace Hexpunk.View
                 case Tech.HoloArcades: return "Nightlife entertains 40% more people";
                 case Tech.Autofactories: return "Industry makes 30% more, shops sell 25% more";
                 case Tech.PocketParks: return "Parks refresh 40% more people";
-                default: return "You hold 4 cards instead of 3";
+                default: return "You hold 4 tiles instead of 3";
             }
         }
 
@@ -103,7 +103,7 @@ namespace Hexpunk.View
                 case Happening.Buyout: return $"A corp takes over {where}: 80% more output, but people who depend on it are less happy.";
                 case Happening.AcidRain: return "Farms give 40% less and parks 25% less while it pours.";
                 case Happening.NeonFestival: return "Everybody is out tonight. Nightlife gives 80% more and moods lift.";
-                default: return $"A dealer sells a tile with double output for {CityEvent.Price} cards from your stack.";
+                default: return $"A dealer sells a tile with double output for {CityEvent.Price} tiles from your stack.";
             }
         }
 

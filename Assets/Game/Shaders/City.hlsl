@@ -90,8 +90,8 @@ struct Look { float3 albedo, glow; float smooth, metal; };
 float3 Vivid(float3 c, float mood)
 {
     float l = dot(c, float3(0.3, 0.59, 0.11));
-    c = lerp(l.xxx, c, lerp(0.35, 1.08, smoothstep(0.2, 0.7, mood)));
-    return lerp(c, l * 1.6 * _HexFaction.rgb, _HexFaction.a * 0.35);
+    c = lerp(l.xxx, c, lerp(0.35, 1.08, smoothstep(0.32, 0.72, mood)));
+    return lerp(c, l * 1.6 * _HexFaction.rgb, _HexFaction.a * 0.1);
 }
 
 Look CityLook(CityOut i)
@@ -104,8 +104,8 @@ Look CityLook(CityOut i)
     o.albedo = c; o.glow = 0; o.smooth = i.color.a; o.metal = 0;
 
     // A tired city flickers.
-    float sick = saturate((0.5 - mood) * 3.5);
-    float buzz = Hash1(floor(t * 11 + seed * 90)) < sick * 0.45 ? 0.25 : 1;
+    float sick = saturate((0.6 - mood) * 3.5);
+    float buzz = Hash1(floor(t * 11 + seed * 90)) < sick * 0.4 ? 0.2 : 1 - sick * 0.35;
     float live = power * buzz;
 
     if (kind == K_WINDOW)

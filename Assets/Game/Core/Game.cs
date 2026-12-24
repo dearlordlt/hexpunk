@@ -150,10 +150,8 @@ namespace Hexpunk.Core
                     break;
                 case MoveKind.Recycle:
                     if (!CanRecycle) return news;
-                    Stack--;
-                    int count = Math.Min(HandSize, Hand.Count);
-                    // Landmarks are rare; recycling never throws them away.
-                    Hand.RemoveAll(c => c.Landmark == Landmark.None && count-- > 0);
+                    // The old cards go back, so a new hand costs exactly one tile. Landmarks stay.
+                    Stack += Hand.RemoveAll(c => c.Landmark == Landmark.None) - 1;
                     Refill();
                     break;
             }

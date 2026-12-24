@@ -31,7 +31,7 @@ namespace Hexpunk.View
         CityReport preview; Card previewCard; Core.Hex previewAt; int previewRot = -1;
         District tipDistrict;
 
-        string SavePath => Path.Combine(Application.persistentDataPath, "city.txt");
+        string SavePath => Path.Combine(Application.persistentDataPath, Shots.Active ? "test-city.txt" : "city.txt");
 
         void Awake()
         {
@@ -110,7 +110,7 @@ namespace Hexpunk.View
             pilot = new Pilot(7);
             for (int i = 0; i < 90 && !game.Over && (i < 55 || game.Event != null); i++) game.Do(pilot.Next(game));
             view.ShowAll(game); Refresh();
-            rig.Locked = true; rig.Tilt = 1f; rig.Spin = 0f; rig.Zoom = 74f; rig.Yaw = -14f; rig.Target = Vector3.zero; rig.Snap();
+            rig.Locked = true; rig.Tilt = 1f; rig.Shift = 0f; rig.Spin = 0f; rig.Zoom = 74f; rig.Yaw = -14f; rig.Target = Vector3.zero; rig.Snap();
         }
 
         void Attach(Game g)
@@ -126,7 +126,7 @@ namespace Hexpunk.View
             mode = Mode.Play; pilot = null;
             hud.ShowTitle(false, false); hud.Playing(true);
             Attach(g); Refresh();
-            rig.Locked = false; rig.Spin = 0f; rig.Tilt = 0f; rig.Frame(view.Extent); rig.Zoom = Mathf.Min(rig.Zoom, 60f);
+            rig.Locked = false; rig.Spin = 0f; rig.Tilt = 0f; rig.Shift = 0f; rig.Frame(view.Extent); rig.Zoom = Mathf.Min(rig.Zoom, 60f);
             Select(0);
             if (g.Over) Finish();
         }
@@ -143,7 +143,7 @@ namespace Hexpunk.View
         {
             view.Refresh(game); life.Refresh(game); air.Refresh(game);
             sound.SetMood(game.Mood);
-            Sound.RainLevel = game.Mood < 0.5f || (game.Event != null && game.Turn >= game.Event.Starts && (game.Event.Kind == Happening.AcidRain || game.Event.Kind == Happening.DataStorm)) ? 1f : 0f;
+            Sound.RainLevel = game.Mood < 0.53f || (game.Event != null && game.Turn >= game.Event.Starts && (game.Event.Kind == Happening.AcidRain || game.Event.Kind == Happening.DataStorm)) ? 1f : 0f;
             rig.Limits = view.Extent;
             if (mode == Mode.Title) return;
             hud.ShowCity(game); hud.ShowInbox(game); hud.ShowHand(game, selected, rot);
@@ -154,7 +154,7 @@ namespace Hexpunk.View
             mode = Mode.Over;
             Select(-1);
             hud.Playing(false); hud.ShowOver(game);
-            rig.Locked = true; rig.Tilt = 1f; rig.Spin = 5f; rig.Frame(view.Extent, 0.8f);
+            rig.Locked = true; rig.Tilt = 0.8f; rig.Shift = 0.17f; rig.Spin = 5f; rig.Frame(view.Extent, 0.8f);
             Sound.Play(game.Mood > 0.6f ? "finale" : "event", 0.9f);
         }
 
@@ -242,7 +242,7 @@ namespace Hexpunk.View
                 if (game.Over || game.Turn > 170) { Title(); return; }
                 Do(pilot.Next(game));
             }
-            if (Shots.Active || mode != Mode.Play) { if (mode == Mode.Play) { if (Shots.Aim != null) Shots.Aim(); else Aim(false, pointer, false); } rig.EndFrame(); return; }
+            if ((Shots.Active && !Shots.Hands) || mode != Mode.Play) { if (mode == Mode.Play) { if (Shots.Aim != null) Shots.Aim(); else Aim(false, pointer, false); } rig.EndFrame(); return; }
 
             if (kb != null)
             {
@@ -252,6 +252,7 @@ namespace Hexpunk.View
                     else if (selected >= 0) Select(-1);
                     else hud.ShowPause(true, true);
                 }
+                if (kb.nKey.wasPressedThisFrame) Sound.Skip();
                 if (kb.hKey.wasPressedThisFrame) { hidden = !hidden; hud.HideAll(hidden); }
                 for (int i = 0; i < 6; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame && i < game.Hand.Count) Select(i);
                 if (selected >= 0 && kb.rKey.wasPressedThisFrame) Turn(kb.shiftKey.isPressed ? -1 : 1);
@@ -292,14 +293,30 @@ namespace Hexpunk.View
                     previewCard = card; previewAt = hover; previewRot = rot;
                 }
                 hud.Compare(preview);
-                hud.Hint(fit.Perfect ? "Perfect fit: every side matches" : $"{fit.Matches} of {fit.Neighbors} {(fit.Neighbors == 1 ? "side matches" : "sides match")}");
+                hud.Hint(fit.Perfect ? "Perfect fit: every side matches" : fit.Neighbors == 1 ? (fit.Matches == 1 ? "This side matches" : "This side does not match, which is allowed") : $"{fit.Matches} of {fit.Neighbors} sides match");
                 if (click) Do(Move.Place(selected, hover, rot));
                 return;
             }
             view.ShowGhost(null, default, 0, false, false);
             if (preview != null) { hud.Compare(null); preview = null; }
-            hud.Hint(selected >= 0 ? "Pick one of the glowing places. R turns the tile." : "Pick a card below, or point at the city to see how people are doing.");
+            hud.Hint(selected >= 0 ? Lesson() : "Pick a card below, or point at the city to see how people are doing.");
             Describe(tile, pointer);
+        }
+
+        /// One thing to learn per tile, while the city is new.
+        string Lesson()
+        {
+            switch (game.Turn)
+            {
+                case 0: return "Pick one of the glowing places. R or right click turns the tile.";
+                case 1: return "Same colors side by side grow into one district. Roads must meet roads, maglev must meet maglev.";
+                case 2: return "Homes want jobs, food, goods, fun, green and transit nearby. Point at them to see what they miss.";
+                case 3: return "Industry next to homes makes smog. Parks next to homes make everybody happy.";
+                case 4: return "Touch 3 or more tiles and match every side: a perfect fit earns an extra tile.";
+                case 5: return "Too far to walk? Districts on the same road or maglev line reach each other.";
+                case 6: return "Contracts, top right, earn most of your tiles.";
+                default: return "Pick one of the glowing places. R turns the tile.";
+            }
         }
 
         /// Says what blocks the tile and what to try instead.
@@ -371,6 +388,8 @@ namespace Hexpunk.View
         // ------------------------------------------------------------ for automatic pictures
 
         public Game Current => game;
+        public void ContinueSaved() => LoadSaved();
+        public string StateLine() => $"{mode} turn {game.Turn} stack {game.Stack} hand {game.Hand.Count} selected {selected + 1} turned {rot} zoom {rig.Zoom:0} yaw {rig.Yaw:0} contracts {game.Contracts.Count} pause {hud.PauseOpen} focus {Application.isFocused}";
         public Atmosphere Air => air;
         public CameraRig Rig => rig;
         public Hud Interface => hud;

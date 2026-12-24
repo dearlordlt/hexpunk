@@ -13,14 +13,16 @@ namespace Hexpunk.View
         public bool Locked;
         /// Fixed tilt for the title and the ending, low enough to see the sky; 0 means normal.
         public float Tilt;
+        /// Moves the picture sideways, to make room for a panel (0.2 = a fifth of the screen).
+        public float Shift;
         public Bounds Limits;
-        Vector3 target; float yaw, zoom, tilt;
+        Vector3 target; float yaw, zoom, tilt, shift;
         Vector2 press; bool dragging;
 
         /// True while the right button is orbiting the view instead of clicking.
         public bool Orbiting => dragging;
 
-        public void Snap() { target = Target; yaw = Yaw; zoom = Zoom; tilt = Tilt; Apply(); }
+        public void Snap() { target = Target; yaw = Yaw; zoom = Zoom; tilt = Tilt; shift = Shift; Apply(); }
 
         /// Pulls back until the whole city is in view.
         public void Frame(Bounds city, float margin = 1f)
@@ -69,6 +71,7 @@ namespace Hexpunk.View
             yaw = Mathf.LerpAngle(yaw, Yaw, k);
             zoom = Mathf.Lerp(zoom, Zoom, k);
             tilt = Mathf.MoveTowards(tilt, Tilt, dt * 0.5f);
+            shift = Mathf.MoveTowards(shift, Shift, dt * 0.15f);
             Apply();
         }
 
@@ -84,6 +87,7 @@ namespace Hexpunk.View
             float pitch = Mathf.Lerp(Mathf.Lerp(24f, 52f, Mathf.InverseLerp(14f, 110f, zoom)), 6.5f, tilt);
             var rot = Quaternion.Euler(pitch, yaw, 0f);
             Cam.transform.SetPositionAndRotation(target + Vector3.up * (1.2f + tilt * 9f) - rot * Vector3.forward * zoom, rot);
+            Cam.transform.position -= rot * Vector3.right * shift * zoom * 0.61f * Cam.aspect;
             Distance = zoom;
         }
     }
