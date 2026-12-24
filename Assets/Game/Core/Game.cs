@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Hexpunk.Core
 {
-    public enum MoveKind { Place, Contract, Tech, Market, Recycle, KeepBuilding }
+    public enum MoveKind { Place, Contract, Tech, Market, Recycle, KeepBuilding, PassOffer }
 
     public struct Move
     {
@@ -154,6 +154,12 @@ namespace Hexpunk.Core
                     Contracts.Add(ContractOffer[m.Choice]);
                     ContractOffer = null;
                     nextOffer = Turn + 1;
+                    break;
+                case MoveKind.PassOffer:
+                    // Neither offer appeals; two others come along in a while. Costs nothing.
+                    if (ContractOffer == null) return news;
+                    ContractOffer = null;
+                    nextOffer = Turn + 4;
                     break;
                 case MoveKind.Tech:
                     if (TechOffer == null) return news;

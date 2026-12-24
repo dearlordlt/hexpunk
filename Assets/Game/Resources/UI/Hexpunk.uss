@@ -26,6 +26,8 @@
 .option { background-color: rgb(30, 23, 62); border-width: 1px; border-color: rgb(74, 60, 130); border-radius: 10px; padding: 9px 12px; margin-top: 9px; }
 .option-name { flex-shrink: 1; margin-left: 9px; }
 .inbox .option-name { margin-left: 9px; }
+.inbox .or { -unity-text-align: middle-center; margin-top: 7px; margin-bottom: -4px; color: rgb(255, 200, 90); font-size: 20px; }
+.neither { -unity-text-align: middle-center; margin-top: 10px; }
 .badge { font-size: 16px; padding: 2px 9px; border-radius: 9px; }
 .inbox .badge { padding: 2px 9px; }
 .tiny { font-size: 15px; }

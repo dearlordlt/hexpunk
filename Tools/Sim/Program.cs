@@ -240,6 +240,12 @@ static class Checks
         Is(pure, "previewing a move changes nothing");
         Is(stable, "saving, loading and saving again gives the same file");
         Is(same, "24 saved games go on exactly like the originals");
+        var shy = new Game(4); var r3 = new Random(2); var any = new Careless();
+        while (shy.ContractOffer == null) shy.Do(any.Next(shy, r3));
+        int had = shy.Stack; shy.Do(Move.Pick(MoveKind.PassOffer, 0));
+        bool gone = shy.ContractOffer == null && shy.Contracts.Count == 0 && shy.Stack == had; int until = shy.Turn;
+        while (shy.ContractOffer == null && shy.Turn < until + 9) shy.Do(any.Next(shy, r3));
+        Is(gone && shy.ContractOffer != null, $"saying no to both goals is free and brings new ones after {shy.Turn - until} turns");
         var ended = new Game(3); var re = new Random(1);
         while (!ended.Over) ended.Do(new Careless().Next(ended, re));
         ended.Do(Move.Pick(MoveKind.KeepBuilding, 0));

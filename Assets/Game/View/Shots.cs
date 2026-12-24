@@ -178,6 +178,15 @@ namespace Hexpunk.View
                     case "seek":        // play until something happens: "seek event", "seek Utopia"...
                         for (int i = 0; i < 400 && !main.Current.Over; i++) { if (p[1] == "event" ? main.Current.Event != null && main.Current.Turn >= main.Current.Event.Starts : main.Current.Verdict.ToString() == p[1] && main.Current.Turn > 45) break; main.Do(pilot.Next(main.Current)); if (i % 6 == 0) yield return null; }
                         break;
+                    case "cost":        // how long one placed tile takes, without the bot's thinking
+                    {
+                        var watch = new System.Diagnostics.Stopwatch(); int n4 = 0; double worst = 0;
+                        for (int i = 0; i < 12 && !main.Current.Over; i++)
+                        {
+                            var mv = pilot.Next(main.Current); watch.Restart(); main.Do(mv); double ms = watch.Elapsed.TotalMilliseconds; if (ms > worst) worst = ms; n4++; yield return null;
+                        }
+                        Debug.Log($"HEXPUNK cost worst {worst:0} ms per move at {main.Current.Board.Tiles.Count} tiles"); break;
+                    }
                     case "log": var g = main.Current; Debug.Log($"HEXPUNK turn {g.Turn} stack {g.Stack} mood {g.Mood:0.00} {g.Verdict} pop {g.Report.Pop:0} over {g.Over}"); break;
                     case "shot":
                         yield return new WaitForEndOfFrame();

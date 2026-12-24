@@ -305,6 +305,7 @@ namespace Hexpunk.View
             if (game.Board.Tiles.Count > count) view.Add(game, game.Board.Tiles[count], true);
             if (mode == Mode.Title) { Refresh(); return; }
             Tell(news);
+            if (m.Kind == MoveKind.PassOffer) hud.Toast("Fine, two other goals will come up in a few turns", new Color(0.6f, 0.6f, 0.75f));
             if (m.Kind == MoveKind.Contract)
             {
                 var taken = game.Contracts[game.Contracts.Count - 1];

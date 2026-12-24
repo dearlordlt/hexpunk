@@ -281,16 +281,17 @@ namespace Hexpunk.View
             inbox.Clear();
             int waiting = (g.ContractOffer != null ? 1 : 0) + (g.TechOffer != null ? 1 : 0);
             bool market = g.Event != null && g.Event.Kind == Happening.BlackMarket && g.Turn >= g.Event.Starts;
-            if (waiting > 0 || market) Header("DECIDE", waiting + (market ? 1 : 0) > 1 ? $"{waiting + (market ? 1 : 0)} waiting" : "take your time");
+            if (waiting > 0 || market) Header("CHOOSE ONE", waiting + (market ? 1 : 0) > 1 ? $"{waiting + (market ? 1 : 0)} questions waiting" : "no hurry");
 
             if (g.ContractOffer != null)
             {
-                var n = Note("New goal: pick 1 of 2", Gold, true, Icon.Star);
-                Text(n, "Goals earn you more tiles.", "dim", "wrap");
+                var n = Note("Which goal do you want?", Gold, true, Icon.Star);
+                Text(n, "Reach it and you earn more tiles.", "dim", "wrap");
                 for (int i = 0; i < g.ContractOffer.Length; i++)
                 {
                     var c = g.ContractOffer[i]; int k = i;
                     var (icon, color) = IconOf(c);
+                    if (i > 0) Text(n, "or", "or", "bold");
                     var o = Box(n, "option");
                     var head = Box(o, "row"); head.Add(new Glyph(icon, color, 24));
                     Text(head, Texts.Goal(c), "bold", "wrap", "option-name");
@@ -298,24 +299,26 @@ namespace Hexpunk.View
                     var row = Box(o, "row"); row.style.marginTop = 7;
                     Badge(row, $"+{c.Cards} tiles", Gold);
                     int have = g.Favor[(int)c.Faction];
-                    var heart = Badge(row, $"{Texts.Faction[(int)c.Faction]} {Mathf.Min(have + 1, Factions.LandmarkFavor)}/{Factions.LandmarkFavor}", Palette.Factions[(int)c.Faction]); heart.style.marginLeft = 6;
+                    var heart = Badge(row, Texts.Faction[(int)c.Faction], Palette.Factions[(int)c.Faction]); heart.style.marginLeft = 6;
                     var gap = Box(row); gap.style.flexGrow = 1;
-                    Click(row, "Take it", () => Decide(Move.Pick(MoveKind.Contract, k)), "small-btn", "take");
+                    Click(row, "Choose this", () => Decide(Move.Pick(MoveKind.Contract, k)), "small-btn", "take");
                     Text(o, FavorHint(c.Faction, have), "dim", "wrap", "tiny");
                 }
+                Click(n, "Neither, show me others later", () => Decide(Move.Pick(MoveKind.PassOffer, 0)), "small-btn", "neither");
             }
             else if (g.TechOffer != null)
             {
-                var n = Note("City upgrade: pick 1 of 2", Palette.Main[(int)Edge.Science], true, Icon.Science);
+                var n = Note("Which upgrade do you want?", Palette.Main[(int)Edge.Science], true, Icon.Science);
                 Text(n, "Your labs finished their research. It lasts for the whole game.", "dim", "wrap");
                 for (int i = 0; i < g.TechOffer.Length; i++)
                 {
                     int k = i;
+                    if (i > 0) Text(n, "or", "or", "bold");
                     var o = Box(n, "option");
                     Text(o, Texts.TechName(g.TechOffer[i]), "bold");
                     Text(o, Texts.TechEffect(g.TechOffer[i]), "wrap", "dim");
                     var row = Box(o, "row"); row.style.justifyContent = Justify.FlexEnd;
-                    Click(row, "Take it", () => Decide(Move.Pick(MoveKind.Tech, k)), "small-btn", "take");
+                    Click(row, "Choose this", () => Decide(Move.Pick(MoveKind.Tech, k)), "small-btn", "take");
                 }
             }
 
