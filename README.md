@@ -1,13 +1,52 @@
 # Hexpunk
 
-A cozy cyberpunk city builder: pick a hex tile, place it where it fits, keep the people happy.
+A cozy cyberpunk city builder. Pick a hex tile, place it where it fits, and grow a neon city whose people need homes, jobs, food, goods, fun, parks and transit. You can't lose, but your city can end up anywhere between dystopia and utopia.
 
-- Play: `./play.sh`
-- Build: `Tools/build.sh` (no window; close the Unity editor first). Add `--setup` after changing models, sounds, scene or settings.
-- Rules only: `Tools/Sim/sim.sh check` runs the rule checks, `Tools/Sim/sim.sh play 150` lets bots play and prints the balance.
-- Pictures and control tests on a hidden screen: `Tools/shots.sh` with steps from `Assets/Game/View/Shots.cs`.
-- Models: `Art/blender/kit.py` (command in its header) writes `Assets/Game/Models/kit.fbx`.
-- Sounds: `Tools/sound/make.py` (ElevenLabs, uses credits; keeps files that exist). Any `music_*.ogg` in `Resources/Sound` joins the shuffle.
+![A neon city at night, with goals on the right and people's posts on the left](Screenshots/9-interface.jpg)
 
-`Assets/Game/Core` holds the rules in plain C# (every balance number is in `Tuning`, City.cs), `Assets/Game/View` the picture,
-sound and interface, `Assets/Diorama` the earlier city diorama. Fonts: Gabarito and JetBrains Mono (OFL).
+| | |
+|---|---|
+| ![Streets at night](Screenshots/6-streets.jpg) | ![The city by day](Screenshots/4-day.jpg) |
+| ![A huge city from above](Screenshots/8-huge-city.jpg) | ![The Hexfeed](Screenshots/10-feed.jpg) |
+
+## Play
+
+Get it from [Releases](https://github.com/dearlordlt/hexpunk/releases/latest).
+
+**Linux:** unpack the `.tar.gz` and run `./hexpunk.sh`.
+
+## How it works
+
+- **Tiles:** hold three, place one, draw one. Roads must meet roads and maglev must meet maglev; everything else may differ, but only matching sides grow districts.
+- **People** move in when their homes reach what they need, next door or along a road or maglev line. Point at a home district to see what it misses.
+- **More tiles** come from goals, new people and perfect fits. Play well and the city never has to end.
+- **Factions, upgrades and events** change your cards and your city.
+- **The Hexfeed** tells you what people really think.
+
+| Control | |
+|---|---|
+| Left click | Place the tile, press buttons |
+| R or right click, Shift+R | Turn the tile, turn it back |
+| 1 to 6 | Pick a card |
+| WASD or arrows, middle drag | Move |
+| Q and E, right drag | Look around |
+| Wheel | Zoom |
+| L, H, N | District names, hide the interface, next song |
+| Esc | Menu |
+
+## Build it yourself
+
+Made with Unity 6000.7.1f1 (URP). Open the folder in Unity and play the scene `Assets/Game/Hexpunk.unity`, or use the scripts, which expect the Flatpak Unity Hub and an editor under `/mnt/saras/Unity/Editors`:
+
+- `Tools/build.sh` builds for Linux without a window. Add `--setup` after changing models, sounds, scene or settings.
+- `Tools/release.sh linux` packs a download.
+- `Tools/Sim/sim.sh check` checks the rules without Unity; `sim.sh play 150` lets bots play and prints the balance.
+- `Tools/shots.sh` plays a script of steps on a hidden screen and takes pictures.
+- `Art/blender/kit.py` makes the models with headless Blender.
+- `Tools/sound/make.py` makes the sounds with ElevenLabs (needs your own key and uses credits).
+
+`Assets/Game/Core` holds the rules in plain C# (every balance number is in `Tuning`, in `City.cs`), `Assets/Game/View` the picture, sound and interface, and `Assets/Diorama` the city diorama it grew out of.
+
+## License
+
+[MIT](LICENSE). Fonts and sounds: see [CREDITS](CREDITS.md).

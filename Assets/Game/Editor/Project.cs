@@ -100,9 +100,19 @@ namespace Hexpunk.EditorTools
             if (Environment.GetCommandLineArgs().Contains("-hexsetup")) SetUp();
             // -hexnext builds beside the game, so that a running one is not disturbed; play.sh moves it in.
             string folder = Environment.GetCommandLineArgs().Contains("-hexnext") ? "Builds/Next" : "Builds/Linux";
+            // -hexrelease linux|windows|mac builds a download into Builds/Release; see Tools/release.sh.
+            var args = Environment.GetCommandLineArgs(); int at = Array.IndexOf(args, "-hexrelease");
+            string system = at >= 0 && at + 1 < args.Length ? args[at + 1] : null, file = "Hexpunk.x86_64"; var target = BuildTarget.StandaloneLinux64;
+            if (system != null) folder = "Builds/Release/" + system;
+            if (system == "windows") { file = "Hexpunk.exe"; target = BuildTarget.StandaloneWindows64; }
+            if (system == "mac")
+            {
+                file = "Hexpunk.app"; target = BuildTarget.StandaloneOSX;
+                EditorUserBuildSettings.SetPlatformSettings("Standalone", "OSXUniversal", "Architecture", "x64ARM64");
+            }
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { Scene }, target = BuildTarget.StandaloneLinux64, locationPathName = folder + "/Hexpunk.x86_64", options = BuildOptions.None,
+                scenes = new[] { Scene }, target = target, locationPathName = folder + "/" + file, options = BuildOptions.None,
             });
             Debug.Log($"HEXPUNK build {r.summary.result} {r.summary.totalErrors} errors {r.summary.totalTime.TotalSeconds:0}s");
             if (r.summary.result != BuildResult.Succeeded && Application.isBatchMode) EditorApplication.Exit(3);
