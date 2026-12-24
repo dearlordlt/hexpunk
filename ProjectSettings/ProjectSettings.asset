@@ -161,7 +161,7 @@ PlayerSettings:
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 1.0
   tvOSBundleVersion: 1.0
-  bundleVersion: 0.1.0
+  bundleVersion: 0.1.1
   preloadedAssets: []
   metroInputSource: 0
   wsaTransparentSwapchain: 0
@@ -183,7 +183,7 @@ PlayerSettings:
   androidMinAspectRatio: 1
   applicationIdentifier:
     Android: com.UnityTechnologies.URPBlank
-    Standalone: com.Unity-Technologies.URP-Blank
+    Standalone: com.dearlordlt.hexpunk
     iPhone: com.Unity-Technologies.URP-Blank
   buildNumber:
     Standalone: 0

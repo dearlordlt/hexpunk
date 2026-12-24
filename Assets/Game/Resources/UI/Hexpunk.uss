@@ -120,3 +120,7 @@
 .seg Button { margin: 0 0 0 6px; }
 .seg-on { background-color: rgb(18, 84, 104); border-color: var(--cyan); }
 Button { cursor: link; }
+.cities { max-height: 520px; margin-top: 14px; }
+.city-row { background-color: rgb(30, 23, 62); border-width: 1px; border-color: rgb(74, 60, 130); border-radius: 11px; padding: 12px 18px; margin: 5px 0; font-size: 18px; color: var(--ink); align-items: stretch; }
+.city-row:hover { background-color: rgb(24, 62, 88); border-color: var(--cyan); }
+.city-name { font-size: 24px; -unity-font-definition: resource("Fonts/Gabarito-Bold"); width: 150px; }

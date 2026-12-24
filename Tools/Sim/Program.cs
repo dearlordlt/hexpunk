@@ -240,6 +240,24 @@ static class Checks
         Is(pure, "previewing a move changes nothing");
         Is(stable, "saving, loading and saving again gives the same file");
         Is(same, "24 saved games go on exactly like the originals");
+        int twins = 0, offers = 0; string example = "";
+        System.Threading.Tasks.Parallel.For(0, 400, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, seed =>
+        {
+            var long1 = new Game((uint)seed + 100); var r9 = new Random(seed); var bot = new Careless(); int before = -1;
+            for (int i = 0; i < 260; i++)
+            {
+                if (long1.Over) long1.Do(Move.Pick(MoveKind.KeepBuilding, 0));
+                // With two goals running, say no to every offer, to see as many offers as possible.
+                long1.Do(long1.ContractOffer != null && long1.Contracts.Count == 2 ? Move.Pick(MoveKind.PassOffer, 0) : bot.Next(long1, r9));
+                if (long1.ContractOffer == null || long1.Turn == before) continue;
+                before = long1.Turn;
+                var asked = new List<Contract>(long1.Contracts); asked.AddRange(long1.ContractOffer);
+                int same = 0;
+                for (int x = 0; x < asked.Count; x++) for (int y = 0; y < x; y++) if (Game.Same(asked[x], asked[y])) { same++; example = $"{asked[x].Goal} {asked[x].Type} {asked[x].Need}"; }
+                System.Threading.Interlocked.Increment(ref offers); System.Threading.Interlocked.Add(ref twins, same);
+            }
+        });
+        Is(offers > 800 && twins == 0, $"no goal twice at the same time: {twins} twins in {offers} offers {example}");
         var shy = new Game(4); var r3 = new Random(2); var any = new Careless();
         while (shy.ContractOffer == null) shy.Do(any.Next(shy, r3));
         int had = shy.Stack; shy.Do(Move.Pick(MoveKind.PassOffer, 0));

@@ -31,7 +31,9 @@ namespace Hexpunk.View
         CityReport preview; Card previewCard; Core.Hex previewAt; int previewRot = -1;
         District tipDistrict;
 
-        string SavePath => Path.Combine(Application.persistentDataPath, Shots.Active ? "test-city.txt" : "city.txt");
+        // Every city has its own file, so a new one never replaces an old one.
+        static string SaveName => Shots.Active ? "test-city" : "city";
+        string cityFile;
 
         void Awake()
         {
@@ -60,8 +62,10 @@ namespace Hexpunk.View
 
             hud.PickCard = i => Select(selected == i ? -1 : i);
             hud.Decide = Do;
-            hud.NewGame = () => Begin(new Game((ulong)DateTime.Now.Ticks));
-            hud.Continue = LoadSaved;
+            hud.NewGame = NewCity;
+            hud.Cities = Cities;
+            hud.OpenCity = LoadSaved;
+            hud.Continue = ContinueSaved;
             hud.KeepBuilding = KeepBuilding;
             hud.LookAtGoal = LookAtGoal;
             hud.OpenPost = p => { rig.Target = Middle(p.Place); rig.Zoom = Mathf.Min(rig.Zoom, 42f); view.Highlight(new HashSet<Tile>(p.Place.Tiles)); goalShown = true; showUntil = Clock + 3.5f; };
@@ -108,7 +112,8 @@ namespace Hexpunk.View
             if (mode == Mode.Play) Save();
             mode = Mode.Title;
             hud.Playing(false);
-            hud.ShowTitle(true, CanContinue());
+            var saved = SavedCities();
+            hud.ShowTitle(true, saved.Count > 0, saved.Count > 1);
             // Behind the title a city builds itself.
             Attach(new Game((ulong)UnityEngine.Random.Range(1, 9999)));
             pilot = new Pilot(7);
@@ -125,10 +130,11 @@ namespace Hexpunk.View
             Select(-1);
         }
 
-        public void Begin(Game g)
+        public void Begin(Game g, string file = null)
         {
+            cityFile = file;
             mode = Mode.Play; pilot = null;
-            hud.ShowTitle(false, false); hud.Playing(true);
+            hud.ShowTitle(false, false, false); hud.Playing(true);
             Attach(g); Refresh();
             hud.ClearFeed(); feed.Clear();
             rig.Locked = false; rig.Spin = 0f; rig.Tilt = 0f; rig.Shift = 0f; rig.Frame(view.Extent); rig.Zoom = Mathf.Min(rig.Zoom, 60f);
@@ -236,28 +242,67 @@ namespace Hexpunk.View
             hud.Tags(tileTags, true);
         }
 
-        bool CanContinue()
+        /// Files of all cities this version can open, the last played first.
+        List<string> SavedCities()
         {
-            try { return File.Exists(SavePath) && Game.CanLoad(File.ReadAllText(SavePath)); }
-            catch (IOException) { return false; }
+            var all = new List<string>();
+            try
+            {
+                foreach (var f in Directory.GetFiles(Application.persistentDataPath, SaveName + "*.txt"))
+                    if (Game.CanLoad(File.ReadAllText(f))) all.Add(f);
+                all.Sort((a, b) => File.GetLastWriteTimeUtc(b).CompareTo(File.GetLastWriteTimeUtc(a)));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("HEXPUNK could not list the saves: " + e.Message); }
+            return all;
+        }
+
+        /// What the list of cities shows, the last played first.
+        List<Hud.CityFile> Cities()
+        {
+            var list = new List<Hud.CityFile>();
+            foreach (var f in SavedCities())
+            {
+                try
+                {
+                    var g = Game.Load(File.ReadAllText(f));
+                    list.Add(new Hud.CityFile { File = f, People = (int)g.Report.Pop, Tiles = g.Board.Tiles.Count, Mood = g.Mood, Verdict = g.Turn < 10 ? "New town" : Texts.Verdict(g.Verdict), Played = File.GetLastWriteTime(f) });
+                }
+                catch (Exception e) { Debug.LogWarning($"HEXPUNK skipped a save: {Path.GetFileName(f)}: {e.Message}"); }
+            }
+            return list;
+        }
+
+        void NewCity()
+        {
+            bool others = SavedCities().Count > 0;
+            Begin(new Game((ulong)DateTime.Now.Ticks));
+            if (others) hud.Toast("A new town! Your other cities are safe in the title menu.", Palette.Main[(int)Edge.Maglev]);
         }
 
         /// After the verdict: more tiles, same city.
         void KeepBuilding()
         {
             game.Do(Move.Pick(MoveKind.KeepBuilding, 0));
-            Begin(game);
+            Begin(game, cityFile);
             Save();
             hud.Toast($"{Game.EncoreTiles} more tiles. The city goes on!", Palette.Main[(int)Edge.Maglev]);
         }
 
-        void LoadSaved()
+        void LoadSaved(string file)
         {
-            try { Begin(Game.Load(File.ReadAllText(SavePath))); }
+            try { Begin(Game.Load(File.ReadAllText(file)), file); }
             catch (Exception e) { Debug.LogWarning("HEXPUNK could not read the save: " + e.Message); hud.Toast("The saved city could not be read", Palette.Bad); }
         }
 
-        void Save() { if (game != null && mode != Mode.Title) File.WriteAllText(SavePath, game.Save()); }
+        void Save()
+        {
+            if (game == null || mode == Mode.Title || game.MoveCount == 0) return;   // nothing built yet, nothing to keep
+            cityFile ??= Path.Combine(Application.persistentDataPath, $"{SaveName}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.txt");
+            // Written beside the old save first, so a crash halfway never costs the city.
+            string half = cityFile + ".new";
+            File.WriteAllText(half, game.Save());
+            if (File.Exists(cityFile)) File.Replace(half, cityFile, null); else File.Move(half, cityFile);
+        }
 
         void Refresh()
         {
@@ -532,7 +577,7 @@ namespace Hexpunk.View
 
         public Game Current => game;
         public string LifeLine() => life.Count();
-        public void ContinueSaved() => LoadSaved();
+        public void ContinueSaved() { var all = SavedCities(); if (all.Count > 0) LoadSaved(all[0]); }
         public string StateLine() => $"tip [{hud.TipNow}] {mode} turn {game.Turn} stack {game.Stack} hand {game.Hand.Count} selected {selected + 1} turned {rot} zoom {rig.Zoom:0} yaw {rig.Yaw:0} contracts {game.Contracts.Count} pause {hud.PauseOpen} focus {Application.isFocused}";
         public Atmosphere Air => air;
         public CameraRig Rig => rig;

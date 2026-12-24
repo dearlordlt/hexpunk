@@ -604,14 +604,39 @@ namespace Hexpunk.View
             Text(title, "HEXPUNK", "logo");
             Text(title, "ONE TILE AT A TIME", "tagline");
             continueButton = Click(title, "Continue", () => Continue(), "big-btn");
+            citiesButton = Click(title, "Your cities", ListCities, "big-btn");
             Click(title, "New city", () => NewGame(), "big-btn");
             Click(title, "Settings", () => { Show(pause, true); }, "big-btn");
             Click(title, "Quit", () => Quit(), "big-btn");
         }
 
-        public void ShowTitle(bool on, bool canContinue)
+        public struct CityFile { public string File, Verdict; public int People, Tiles; public float Mood; public DateTime Played; }
+        public Func<List<CityFile>> Cities; public Action<string> OpenCity;
+        Button citiesButton; VisualElement cities;
+
+        void ListCities()
         {
-            Show(title, on); Show(continueButton, canContinue);
+            cities?.RemoveFromHierarchy();
+            cities = Box(root, "screen", "shade");
+            var s = Box(cities, "panel", "sheet");
+            Text(s, "Your cities", "sheet-title");
+            var list = new ScrollView(ScrollViewMode.Vertical) { focusable = false }; list.AddToClassList("cities"); s.Add(list);
+            foreach (var c in Cities())
+            {
+                var b = Click(list, "", () => { Show(cities, false); OpenCity(c.File); }, "city-row");
+                var row = Box(b, "row"); row.pickingMode = PickingMode.Ignore;
+                Text(row, c.Verdict, "city-name").style.color = Palette.MoodColor(c.Mood);
+                Text(row, $"{c.People} people, {c.Tiles} {(c.Tiles == 1 ? "tile" : "tiles")}", "bold");
+                Text(b, "Played " + c.Played.ToString("d MMMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture), "dim");
+            }
+            var foot = Box(s, "row"); foot.style.justifyContent = Justify.Center; foot.style.marginTop = 18;
+            Click(foot, "Back", () => Show(cities, false), "big-btn").style.width = 230;
+        }
+
+        public void ShowTitle(bool on, bool canContinue, bool several)
+        {
+            Show(title, on); Show(continueButton, canContinue); Show(citiesButton, several);
+            if (cities != null) Show(cities, false);
             if (on) { Show(over, false); Show(pause, false); }
         }
 
@@ -705,7 +730,7 @@ namespace Hexpunk.View
         public Vector2? ButtonAt(string text)
         {
             Button found = null;
-            root.Query<Button>().ForEach(b => { if (found == null && b.text == text && b.worldBound.width > 0 && b.enabledInHierarchy) found = b; });
+            root.Query<Button>().ForEach(b => { if (found == null && (b.text == text || b.Query<Label>().ToList().Exists(l => l.text == text)) && b.worldBound.width > 0 && b.enabledInHierarchy) found = b; });
             if (found == null) return null;
             var c = found.worldBound.center; float k = Screen.height / root.layout.height;
             return new Vector2(c.x * k, Screen.height - c.y * k);

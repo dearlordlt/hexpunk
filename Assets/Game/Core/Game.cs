@@ -345,26 +345,31 @@ namespace Hexpunk.Core
             {
                 int a = rng.Range(Factions.Count), b = (a + 1 + rng.Range(Factions.Count - 1)) % Factions.Count;
                 var first = Fresh((Faction)a, null);
-                ContractOffer = new[] { first, Fresh((Faction)b, first) };
-                news.Add(new News { Kind = NewsKind.ContractOffer });
+                var second = Fresh((Faction)b, first);
+                if (first != null && second != null)
+                {
+                    ContractOffer = new[] { first, second };
+                    news.Add(new News { Kind = NewsKind.ContractOffer });
+                }
             }
         }
 
-        /// A contract that asks for something else than the ones already running.
+        /// A contract that asks for something else than the ones already running, or null when there is none.
         Contract Fresh(Faction f, Contract other)
         {
-            Contract c = null;
-            for (int tries = 0; tries < 8; tries++)
+            for (int tries = 0; tries < 200; tries++)
             {
-                c = Factions.Offer(this, rng, f);
+                // When this faction has nothing new to ask, another one speaks up.
+                var c = Factions.Offer(this, rng, tries < 8 ? f : (Faction)rng.Range(Factions.Count));
                 bool twin = other != null && Same(c, other);
                 foreach (var x in Contracts) twin |= Same(c, x);
-                if (!twin) break;
+                if (!twin) return c;
             }
-            return c;
+            return null;
         }
 
-        static bool Same(Contract a, Contract b) =>
+        /// Whether two goals ask for the same thing.
+        public static bool Same(Contract a, Contract b) =>
             a.Goal == b.Goal && (a.Goal != Goal.District || a.Type == b.Type) && (a.Goal != Goal.Need || a.Need == b.Need);
 
         void StepResearch(List<News> news)

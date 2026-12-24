@@ -28,7 +28,11 @@ namespace Hexpunk.Core
             Line("given", landmarkGiven[0] ? 1 : 0, landmarkGiven[1] ? 1 : 0, landmarkGiven[2] ? 1 : 0, landmarkGiven[3] ? 1 : 0);
             foreach (var t in Known) Line("tech", (int)t);
             foreach (var t in Board.Tiles)
-                Line("tile", t.Pos.Q, t.Pos.R, t.Rot, Write(t.Card), t.Pop, t.Level[0], t.Level[1], t.Level[2], t.Level[3], t.Level[4], t.Level[5], t.Level[6]);
+            {
+                var v = new List<object> { t.Pos.Q, t.Pos.R, t.Rot, Write(t.Card), t.Pop };
+                for (int i = 0; i < Edges.DistrictTypes; i++) v.Add(t.Level[i]);
+                Line("tile", v.ToArray());
+            }
             foreach (var c in Hand) Line("hand", Write(c));
             foreach (var c in Contracts) Line("contract", Write(c));
             if (ContractOffer != null) foreach (var c in ContractOffer) Line("offer", Write(c));
@@ -92,7 +96,8 @@ namespace Hexpunk.Core
                     case "tile":
                         var t = g.Board.Add(ReadCard(p[4]), new Hex(Int(p[1]), Int(p[2])), Int(p[3]));
                         t.Pop = Num(p[5]);
-                        for (int i = 0; i < 7; i++) t.Level[i] = (byte)Int(p[6 + i]);
+                        // A save from before a district type was added has fewer levels; the new ones start at 0.
+                        for (int i = 0; i < Edges.DistrictTypes && 6 + i < p.Length; i++) t.Level[i] = (byte)Int(p[6 + i]);
                         break;
                     case "hand": g.Hand.Add(ReadCard(p[1])); break;
                     case "contract": g.Contracts.Add(ReadContract(p[1])); break;
