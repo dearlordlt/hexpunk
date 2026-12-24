@@ -164,7 +164,7 @@ namespace Hexpunk.View
             var face = Text(row, p.Who.Substring(0, 1).ToUpperInvariant(), "face", "bold");
             face.style.backgroundColor = new Color(color.r * 0.45f, color.g * 0.45f, color.b * 0.45f); face.style.color = Color.Lerp(color, Color.white, 0.6f);
             Text(row, "@" + p.Who, "bold", "who").style.color = Color.Lerp(color, Color.white, 0.35f);
-            Text(row, $"{p.Likes} likes", "dim", "likes");
+            Text(row, $"{p.Likes} {(p.Likes == 1 ? "like" : "likes")}", "dim", "likes");
             Text(b, p.Text, "wrap", "said");
             if (p.Need.HasValue)
             {
@@ -182,13 +182,17 @@ namespace Hexpunk.View
         // ------------------------------------------------------------ name tags in the city
 
         public struct NameTag { public Vector3 At; public Icon Icon; public Color Color; public string Text; public bool Small; }
-        readonly List<(VisualElement box, Vector3 at)> tags = new List<(VisualElement, Vector3)>();
+        readonly List<(VisualElement box, Vector3 at, bool sign)> tags = new List<(VisualElement, Vector3, bool)>();
+        readonly List<Rect> taken = new List<Rect>();
+        bool spread;
         List<NameTag> tagsNow;
 
         /// Puts little signs on places; null removes them. The same list object is not rebuilt.
-        public void Tags(List<NameTag> list)
+        /// With apart, signs that would cover each other move up or down; ticks and crosses stay on their side.
+        public void Tags(List<NameTag> list, bool apart = false)
         {
             if (list == tagsNow) return;
+            spread = apart;
             tagsNow = list;
             foreach (var t in tags) t.box.RemoveFromHierarchy();
             tags.Clear();
@@ -201,7 +205,7 @@ namespace Hexpunk.View
                 b.Add(new Glyph(t.Icon, t.Color, t.Small ? 17 : 20));
                 if (t.Text != null) { var l = Text(b, t.Text, "bold"); l.style.marginLeft = 5; l.style.color = Color.Lerp(t.Color, Color.white, 0.55f); }
                 b.style.visibility = Visibility.Hidden;
-                tags.Add((b, t.At));
+                tags.Add((b, t.At, t.Text != null));
             }
         }
 
@@ -520,7 +524,8 @@ namespace Hexpunk.View
             floating.Add((l, at, Time.unscaledTime));
         }
 
-        public void Tip(Vector2 screen, string head, Color color, List<string> lines)
+        /// clear keeps that many pixels around the point free and puts the note on the given side of it.
+        public void Tip(Vector2 screen, string head, Color color, List<string> lines, float clear = 0f, bool toLeft = false)
         {
             if (head == null) { Show(tip, false); return; }
             tip.Clear();
@@ -532,8 +537,36 @@ namespace Hexpunk.View
             bool left = p.x > w * 0.7f;
             tip.style.left = left ? StyleKeyword.Auto : p.x + 26;
             tip.style.right = left ? w - p.x + 22 : (StyleLength)StyleKeyword.Auto;
-            tip.style.top = Mathf.Clamp(p.y - h - 14, 8, Mathf.Max(8, root.layout.height - h - 8));
+            float top = p.y - h - 14;
+            if (clear > 0f)
+            {
+                float gap = clear * root.layout.height / Screen.height, tw = tip.layout.width;
+                // Stays on its side, and off the panels at the edges (about 380 wide) even when space is tight.
+                float x = toLeft ? p.x - gap - tw : p.x + gap;
+                tip.style.left = Mathf.Clamp(x, 380, Mathf.Max(380, w - 390 - tw));
+                tip.style.right = StyleKeyword.Auto;
+                top = p.y - h * 0.5f;
+            }
+            tip.style.top = Mathf.Clamp(top, 8, Mathf.Max(8, root.layout.height - h - 8));
         }
+
+        /// The nearest height at which a sign of this size covers no other sign.
+        float FreeY(Vector2 at, float w, float h)
+        {
+            Rect Spot(float y) => new Rect(at.x - w * 0.5f, y - h * 0.5f, w, h);
+            bool Free(float y) { var r = Spot(y); foreach (var t in taken) if (t.Overlaps(r)) return false; return true; }
+            float best = at.y;
+            for (int i = 0; i < 40; i++)
+            {
+                float step = (i + 1) / 2 * 5f * (i % 2 == 0 ? 1f : -1f);
+                if (Free(at.y + step)) { best = at.y + step; break; }
+            }
+            taken.Add(Spot(best));
+            return best;
+        }
+
+        /// The text of the note at the pointer, or null when there is none; for tests.
+        public string TipNow => tip.resolvedStyle.display == DisplayStyle.None ? null : (tip.childCount > 0 ? (tip[0] as Label)?.text : "");
 
         void LateUpdate()
         {
@@ -541,10 +574,13 @@ namespace Hexpunk.View
             if (cam == null || root?.panel == null) return;
             // Old posts make room when the legend above needs it.
             if (posts.childCount > 1 && feed.worldBound.yMin < legend.worldBound.yMax + 6f) posts.RemoveAt(posts.childCount - 1);
-            foreach (var (b, at) in tags)
+            taken.Clear();
+            for (int pass = 0; pass < 2; pass++) foreach (var (b, at, sign) in tags)
             {
+                if (sign != (pass == 1)) continue;
                 var s = cam.WorldToScreenPoint(at);
                 var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(s.x, Screen.height - s.y));
+                if (spread && b.layout.width > 0) p.y = FreeY(p, b.layout.width + 6f, b.layout.height + 4f);
                 b.style.left = p.x - b.layout.width * 0.5f; b.style.top = p.y - b.layout.height * 0.5f;
                 b.style.visibility = s.z > 0 && !float.IsNaN(b.layout.width) && b.layout.width > 0 ? Visibility.Visible : Visibility.Hidden;
             }

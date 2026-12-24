@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Hexpunk.Core;
@@ -118,6 +119,23 @@ namespace Hexpunk.View
                         at = Camera.main.WorldToScreenPoint(Layout.World(m2.Pos)); MouseState(0); yield return null; yield return null;
                         Debug.Log($"HEXPUNK spot slot {m2.Choice + 1} turn {m2.Rot} at {at.x:0},{at.y:0}"); break;
                     }
+                    case "misfit":      // put the mouse on a place where the selected card fits only after turning
+                        for (int guard = 0; guard < 40; guard++)
+                        {
+                            var g4 = main.Current; bool found = false;
+                            for (int s = 0; s < g4.Hand.Count && !found; s++) foreach (var h in new List<Core.Hex>(g4.Board.Frontier))
+                            {
+                                if (found) break;
+                                int good = 0, bad = -1;
+                                for (int r = 0; r < 6; r++) if (g4.Board.Check(g4.Hand[s], h, r).Legal) good++;
+                                for (int r = 0; r < 6; r++) if (g4.Board.Check(g4.Hand[s], h, r).Refusal >= Refusal.RoadBlocked && g4.Board.Check(g4.Hand[s], h, (r + 1) % 6).Legal) bad = r;
+                                if (good == 0 || bad < 0) continue;
+                                found = true; main.Point(h, s, bad); main.Rig.Target = Layout.World(h); yield return new WaitForSeconds(1.4f);
+                                at = Camera.main.WorldToScreenPoint(Layout.World(h)); MouseState(0); yield return null; yield return null; yield return null;
+                            }
+                            if (found) break; main.Do(pilot.Next(g4));
+                        }
+                        break;
                     case "press":       // press the button with this text
                     {
                         var spot = main.Interface.ButtonAt(step.Trim().Substring(6));

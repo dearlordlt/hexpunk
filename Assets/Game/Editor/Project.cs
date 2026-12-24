@@ -98,9 +98,11 @@ namespace Hexpunk.EditorTools
         public static void BuildLinux()
         {
             if (Environment.GetCommandLineArgs().Contains("-hexsetup")) SetUp();
+            // -hexnext builds beside the game, so that a running one is not disturbed; play.sh moves it in.
+            string folder = Environment.GetCommandLineArgs().Contains("-hexnext") ? "Builds/Next" : "Builds/Linux";
             var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { Scene }, target = BuildTarget.StandaloneLinux64, locationPathName = "Builds/Linux/Hexpunk.x86_64", options = BuildOptions.None,
+                scenes = new[] { Scene }, target = BuildTarget.StandaloneLinux64, locationPathName = folder + "/Hexpunk.x86_64", options = BuildOptions.None,
             });
             Debug.Log($"HEXPUNK build {r.summary.result} {r.summary.totalErrors} errors {r.summary.totalTime.TotalSeconds:0}s");
             if (r.summary.result != BuildResult.Succeeded && Application.isBatchMode) EditorApplication.Exit(3);

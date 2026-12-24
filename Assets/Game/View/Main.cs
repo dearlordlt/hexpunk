@@ -198,7 +198,7 @@ namespace Hexpunk.View
         /// Names on the tile in the hand, and a tick or cross on each side that touches the city.
         void NameTile(Card card, Core.Hex at, int turn)
         {
-            if (tagCard == card && tagAt.Equals(at) && tagRot == turn && tileTags != null) { hud.Tags(tileTags); return; }
+            if (tagCard == card && tagAt.Equals(at) && tagRot == turn && tileTags != null) { hud.Tags(tileTags, true); return; }
             tagCard = card; tagAt = at; tagRot = turn;
             tileTags = new List<Hud.NameTag>();
             var center = Layout.World(at) + Vector3.up * 0.8f;
@@ -233,7 +233,7 @@ namespace Hexpunk.View
                     Color = match ? Palette.Good : Edges.Allowed(mine, theirs) ? new Color(1f, 0.62f, 0.2f) : Palette.Bad,
                 });
             }
-            hud.Tags(tileTags);
+            hud.Tags(tileTags, true);
         }
 
         bool CanContinue()
@@ -422,6 +422,7 @@ namespace Hexpunk.View
                 NameTile(card, hover, rot);
                 Describe(null, pointer);
                 if (!fit.Legal) { Refuse(card, fit, pointer); hud.Compare(null); preview = null; if (click) Sound.Play("no", 0.6f); return; }
+                hud.Tip(pointer, null, default, null);   // it fits now: no old refusal in the way
                 if (preview == null || previewCard != card || !previewAt.Equals(hover) || previewRot != rot)
                 {
                     preview = game.Preview(card, hover, rot);
@@ -465,11 +466,15 @@ namespace Hexpunk.View
             int turns = 0, spots = 0;
             for (int r = 0; r < 6; r++) if (game.Board.Check(card, hover, r).Legal) turns++;
             foreach (var h in game.Board.Frontier) for (int r = 0; r < 6; r++) if (game.Board.Check(card, h, r).Legal) { spots++; break; }
-            hud.Tip(pointer, $"The {Advisor.Name(line).ToLowerInvariant()} would run into {(Edges.IsTransport(hit) ? "a " : "")}{Advisor.Name(hit).ToLowerInvariant()}", Palette.Bad, new List<string>
+            // Beside the tile, on the side with less city, so that the line to connect to stays in view.
+            Vector3 mid = Layout.World(hover); var on = rig.Cam.WorldToScreenPoint(mid); float lean = 0;
+            for (int k = 0; k < 6; k++) if (game.Board.Get(hover.Neighbor(k)) != null) lean += rig.Cam.WorldToScreenPoint(Layout.World(hover.Neighbor(k))).x - on.x;
+            float clear = Mathf.Abs(rig.Cam.WorldToScreenPoint(mid + rig.Cam.transform.right * Layout.Size).x - on.x) * 1.3f;
+            hud.Tip(on, $"The {Advisor.Name(line).ToLowerInvariant()} would run into {(Edges.IsTransport(hit) ? "a " : "")}{Advisor.Name(hit).ToLowerInvariant()}", Palette.Bad, new List<string>
             {
                 $"{Advisor.Name(line)} has to connect to {Advisor.Name(line).ToLowerInvariant()}.",
                 turns > 0 ? $"Turn it with R: {turns} of 6 directions fit here." : spots > 0 ? $"It fits in {spots} other {(spots == 1 ? "place" : "places")}, shown brighter." : "It fits nowhere right now. Try another card or a new hand.",
-            });
+            }, clear, lean > 0);
             hud.Hint("");
         }
 
@@ -528,7 +533,7 @@ namespace Hexpunk.View
         public Game Current => game;
         public string LifeLine() => life.Count();
         public void ContinueSaved() => LoadSaved();
-        public string StateLine() => $"{mode} turn {game.Turn} stack {game.Stack} hand {game.Hand.Count} selected {selected + 1} turned {rot} zoom {rig.Zoom:0} yaw {rig.Yaw:0} contracts {game.Contracts.Count} pause {hud.PauseOpen} focus {Application.isFocused}";
+        public string StateLine() => $"tip [{hud.TipNow}] {mode} turn {game.Turn} stack {game.Stack} hand {game.Hand.Count} selected {selected + 1} turned {rot} zoom {rig.Zoom:0} yaw {rig.Yaw:0} contracts {game.Contracts.Count} pause {hud.PauseOpen} focus {Application.isFocused}";
         public Atmosphere Air => air;
         public CameraRig Rig => rig;
         public Hud Interface => hud;
