@@ -22,6 +22,19 @@ exec ./Hexpunk.x86_64 "$@"
 S
   chmod +x "$out/$name/hexpunk.sh" "$out/$name/Hexpunk.x86_64"; tar -C "$out" -czf "$out/$name.tar.gz" --owner=0 --group=0 --numeric-owner "$name"
 else
-  (cd "$out" && zip -qry9 "$name.zip" "$name")
+  # Keeps the "may run" marks and links that a Mac app needs.
+  (cd "$out" && python3 -I - "$name" <<'P'
+import os, stat, sys, zipfile
+name = sys.argv[1]
+with zipfile.ZipFile(name + ".zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    for folder, dirs, files in os.walk(name):
+        links = [d for d in dirs if os.path.islink(os.path.join(folder, d))]
+        for f in sorted(files + links):
+            path = os.path.join(folder, f); mode = os.lstat(path).st_mode
+            info = zipfile.ZipInfo.from_file(path) if not stat.S_ISLNK(mode) else zipfile.ZipInfo(path)
+            info.create_system = 3; info.external_attr = mode << 16; info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, os.readlink(path) if stat.S_ISLNK(mode) else open(path, "rb").read())
+P
+  )
 fi
 ls -lh "$out" | grep "$name\."

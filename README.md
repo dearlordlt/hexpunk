@@ -13,7 +13,9 @@ A cozy cyberpunk city builder. Pick a hex tile, place it where it fits, and grow
 
 Get it from [Releases](https://github.com/dearlordlt/hexpunk/releases/latest).
 
-**Linux:** unpack the `.tar.gz` and run `./hexpunk.sh`.
+- **Linux:** unpack the `.tar.gz` and run `./hexpunk.sh`.
+- **Windows:** unpack the `.zip` and run `Hexpunk.exe`. The game is not signed, so Windows may warn you: choose **More info**, then **Run anyway**.
+- **Mac (Intel and Apple Silicon, untested):** unpack the `.zip`. The game is not signed, so macOS blocks it at first. Open Terminal, type `xattr -dr com.apple.quarantine ` (with the space), drag `Hexpunk.app` into the window, press Enter, then open the game.
 
 ## How it works
 
@@ -21,6 +23,7 @@ Get it from [Releases](https://github.com/dearlordlt/hexpunk/releases/latest).
 - **People** move in when their homes reach what they need, next door or along a road or maglev line. Point at a home district to see what it misses.
 - **More tiles** come from goals, new people and perfect fits. Play well and the city never has to end.
 - **Factions, upgrades and events** change your cards and your city.
+- **Every city is kept.** The title screen lists them all, so a new one never replaces an old one.
 - **The Hexfeed** tells you what people really think.
 
 | Control | |
@@ -39,7 +42,7 @@ Get it from [Releases](https://github.com/dearlordlt/hexpunk/releases/latest).
 Made with Unity 6000.7.1f1 (URP). Open the folder in Unity and play the scene `Assets/Game/Hexpunk.unity`, or use the scripts, which expect the Flatpak Unity Hub and an editor under `/mnt/saras/Unity/Editors`:
 
 - `Tools/build.sh` builds for Linux without a window. Add `--setup` after changing models, sounds, scene or settings.
-- `Tools/release.sh linux` packs a download.
+- `Tools/release.sh linux`, `windows` or `mac` packs a download. Windows and Mac need their build support modules in Unity.
 - `Tools/Sim/sim.sh check` checks the rules without Unity; `sim.sh play 150` lets bots play and prints the balance.
 - `Tools/shots.sh` plays a script of steps on a hidden screen and takes pictures.
 - `Art/blender/kit.py` makes the models with headless Blender.
