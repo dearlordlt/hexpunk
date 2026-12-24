@@ -167,41 +167,49 @@ namespace Hexpunk.View
         {
             var road = new List<int>(); var mag = new List<int>();
             for (int d = 0; d < 6; d++) { if (e[d] == Edge.Road) road.Add(d); if (e[d] == Edge.Maglev) mag.Add(d); }
-            if (road.Count == 2) Ribbon(road[0], road[1], RoadHalf, 0.03f, Palette.Main[(int)Edge.Road], Surface.Road);
+            // A road that just passes is a smooth ribbon; everything else meets at a roundabout.
+            bool station = road.Count > 0 && mag.Count > 0;
+            if (road.Count == 2 && !station) Ribbon(road[0], road[1], RoadHalf, 0.03f, Palette.Main[(int)Edge.Road], Surface.Road);
             else if (road.Count > 0)
             {
                 foreach (int d in road) Arm(d, RoadHalf, 0.03f);
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 16; i++)
                 {
-                    float a = i * Mathf.PI / 6f, b = (i + 1) * Mathf.PI / 6f;
-                    Vector3 p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 1.05f, q = new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)) * 1.05f, up = Vector3.up * 0.04f;
+                    float a = i * Mathf.PI / 8f, b = (i + 1) * Mathf.PI / 8f;
+                    Vector3 p = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * Circle, q = new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)) * Circle, up = Vector3.up * 0.04f;
                     solid.Quad(up, q + up, p + up, up, Col(Palette.Main[(int)Edge.Road]), Surface.Road, Vector2.zero, new Vector2(0.95f, b * 2), new Vector2(0.95f, a * 2), Vector2.zero);
                 }
             }
             if (mag.Count == 2) Ribbon(mag[0], mag[1], 0.36f, TrackHeight, Palette.Main[(int)Edge.Maglev], Surface.Track);
-            else foreach (int d in mag) Ribbon(d, (d + 3) % 6, 0.36f, TrackHeight, Palette.Main[(int)Edge.Maglev], Surface.Track);
+            else foreach (int d in mag) Ribbon(d, d, 0.36f, TrackHeight, Palette.Main[(int)Edge.Maglev], Surface.Track);
+            if (mag.Count > 0 && (station || mag.Count != 2)) Place(kit.Get("Prop_Station"), Vector3.zero, mag[0] * -60f, 1f, 0.3f);
         }
+
+        const float Circle = 1.2f;
+        /// True where cars drive around the middle instead of across it.
+        public static bool Roundabout(Card c) => c.Count(Edge.Road) != 2 || c.Count(Edge.Maglev) > 0;
 
         void Arm(int d, float half, float y)
         {
-            Vector3 p = Layout.Dir(d) * Layout.Inner, side = Vector3.Cross(Vector3.up, Layout.Dir(d)) * half, up = Vector3.up * y, q = Layout.Dir(d) * 0.75f;
+            Vector3 p = Layout.Dir(d) * Layout.Inner, side = Vector3.Cross(Vector3.up, Layout.Dir(d)) * half, up = Vector3.up * y, q = Layout.Dir(d) * 0.85f;
             solid.Quad(q - side + up, p - side + up, p + side + up, q + side + up, Col(Palette.Main[(int)Edge.Road]), Surface.Road,
                 new Vector2(-1, 0.75f), new Vector2(-1, Layout.Inner), new Vector2(1, Layout.Inner), new Vector2(1, 0.75f));
         }
 
         void Ribbon(int a, int b, float half, float y, Color color, Surface kind)
         {
-            const int Steps = 14;
-            float run = 0;
+            // Both ends on the same side: a line that ends in the middle of the hex.
+            int Steps = a == b ? 7 : 14;
+            float span = a == b ? 0.5f : 1f, run = 0;
             Vector3 prev = Along(a, b, 0), up = Vector3.up * y;
             Vector3 Side(float t)
             {
-                Vector3 f = Along(a, b, Mathf.Min(1, t + 0.01f)) - Along(a, b, Mathf.Max(0, t - 0.01f));
+                Vector3 f = Along(a, b, Mathf.Min(span, t + 0.01f)) - Along(a, b, Mathf.Max(0, t - 0.01f));
                 return Vector3.Cross(Vector3.up, f.normalized) * half;
             }
             for (int i = 0; i < Steps; i++)
             {
-                float t0 = i / (float)Steps, t1 = (i + 1) / (float)Steps;
+                float t0 = span * i / Steps, t1 = span * (i + 1) / Steps;
                 Vector3 next = Along(a, b, t1), s0 = Side(t0), s1 = Side(t1);
                 float len = (next - prev).magnitude;
                 solid.Quad(prev - s0 + up, next - s1 + up, next + s1 + up, prev + s0 + up, Col(color), kind,

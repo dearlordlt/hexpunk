@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 
 namespace Hexpunk.Core
 {
-    public enum MoveKind { Place, Contract, Tech, Market, Recycle }
+    public enum MoveKind { Place, Contract, Tech, Market, Recycle, KeepBuilding }
 
     public struct Move
     {
@@ -22,7 +20,7 @@ namespace Hexpunk.Core
     public enum NewsKind
     {
         Placed, Perfect, Enclosed, CardsWon, ContractOffer, ContractDone, ContractExpired, FavorPack, LandmarkCard,
-        TechOffer, TechGained, EventAnnounced, EventStarted, EventEnded, LevelUp, LevelDown, GameOver,
+        TechOffer, TechGained, EventAnnounced, EventStarted, EventEnded, LevelUp, LevelDown, Milestone, GameOver,
     }
 
     /// Something that just happened, for the screen and the speakers to react to.
@@ -39,13 +37,12 @@ namespace Hexpunk.Core
 
     public enum Verdict { Dystopia, Grim, Gritty, Thriving, Utopia }
 
-    public sealed class Game
+    public sealed partial class Game
     {
         public const int StartStack = 60;
         public readonly ulong Seed;
         public readonly Board Board = new Board();
         public readonly List<Card> Hand = new List<Card>();
-        public readonly List<Move> Moves = new List<Move>();
         public readonly List<Contract> Contracts = new List<Contract>();
         public readonly HashSet<Tech> Known = new HashSet<Tech>();
         public readonly int[] Favor = new int[Factions.Count];
@@ -57,6 +54,12 @@ namespace Hexpunk.Core
         public int Stack = StartStack, Turn, Points, Perfects, ContractsDone;
         public float Research;
         public bool Over;
+        /// Accepted moves of any kind.
+        public int MoveCount;
+        /// Population goals reached so far.
+        public int Goals;
+        /// How often the player chose to go on after an ending.
+        public int Encores;
         public CityReport Report { get; private set; }
         public Modifiers Mods { get; private set; }
 
@@ -74,6 +77,22 @@ namespace Hexpunk.Core
             Report = City.Evaluate(Board, Mods);
             Refill();
         }
+
+        // ---------------------------------------------------------------- tiles to earn
+
+        public const int GoalTiles = 5, EncoreTiles = 40;
+
+        /// People needed for the n-th population goal; the steps keep growing and never end.
+        public static int GoalAt(int n)
+        {
+            int[] first = { 100, 250, 450, 700, 1000 };
+            return n < first.Length ? first[n] : 1000 + (n - 4) * 400 + (n - 4) * (n - 5) * 25;
+        }
+
+        public int NextGoal => GoalAt(Goals);
+
+        /// Tiles for a placement where every touching side matches.
+        public static int PerfectTiles(int neighbors) => neighbors == 6 ? 3 : neighbors == 5 ? 2 : neighbors >= 3 ? 1 : 0;
 
         public int HandSize => Known.Contains(Tech.PredictiveDispatch) ? 4 : 3;
         public float Mood => Report.Mood;
@@ -114,7 +133,16 @@ namespace Hexpunk.Core
         public List<News> Do(Move m)
         {
             var news = new List<News>();
-            if (Over) return news;
+            if (Over)
+            {
+                if (m.Kind != MoveKind.KeepBuilding) return news;
+                Over = false;
+                Encores++;
+                Stack += EncoreTiles;
+                MoveCount++;
+                Refill();
+                return news;
+            }
             switch (m.Kind)
             {
                 case MoveKind.Place:
@@ -125,7 +153,7 @@ namespace Hexpunk.Core
                     if (ContractOffer == null) return news;
                     Contracts.Add(ContractOffer[m.Choice]);
                     ContractOffer = null;
-                    nextOffer = Turn + 2;
+                    nextOffer = Turn + 1;
                     break;
                 case MoveKind.Tech:
                     if (TechOffer == null) return news;
@@ -155,7 +183,7 @@ namespace Hexpunk.Core
                     Refill();
                     break;
             }
-            Moves.Add(m);
+            MoveCount++;
             CheckEnd(news);
             return news;
         }
@@ -172,8 +200,9 @@ namespace Hexpunk.Core
             news.Add(new News { Kind = NewsKind.Placed, Pos = m.Pos, Value = points });
             if (fit.Perfect)
             {
-                Perfects++; won++; points += 40;
-                news.Add(new News { Kind = NewsKind.Perfect, Pos = m.Pos });
+                int gift = PerfectTiles(fit.Neighbors);
+                Perfects++; won += gift; points += 20 * (gift + 1);
+                news.Add(new News { Kind = NewsKind.Perfect, Pos = m.Pos, Value = gift });
             }
             if (Board.Enclosed(tile)) Enclose(tile);
             for (int d = 0; d < 6; d++)
@@ -201,6 +230,11 @@ namespace Hexpunk.Core
 
             StepContracts(news, ref won);
             StepResearch(news);
+            while (Report.Pop >= NextGoal)
+            {
+                news.Add(new News { Kind = NewsKind.Milestone, Value = NextGoal });
+                Goals++; won += GoalTiles; Points += 200;
+            }
             if (won > 0)
             {
                 Stack += won;
@@ -234,12 +268,37 @@ namespace Hexpunk.Core
             for (int f = 0; f < Factions.Count; f++)
                 if (Favor[f] >= Factions.PackFavor && rng.Value() < 0.12f)
                     return CardFactory.Draw(rng, Factions.Weights((Faction)f), 1.5f, (Faction)f);
+            // Now and then the city planners send a tile cut for a gap nobody else would fit.
+            if (Turn > 5 && rng.Value() < 0.14f && Gap(out var gap)) return CardFactory.Fitted(rng, CardFactory.BaseWeights, Board, gap);
             // The deck leans a little toward whatever the city misses most.
             var w = (float[])CardFactory.BaseWeights.Clone();
             int worst = 0;
             for (int i = 1; i < 5; i++) if (Report.Needs[i] < Report.Needs[worst]) worst = i;
             w[(int)Cure[worst]] *= 1.35f;
             return CardFactory.Draw(rng, w);
+        }
+
+        /// A tricky empty place: many neighbours, and above all several lines that have to meet.
+        bool Gap(out Hex at)
+        {
+            at = default;
+            var spots = new List<Hex>(); var odds = new List<float>();
+            foreach (var h in Board.Frontier)
+            {
+                int around = 0, lines = 0;
+                for (int d = 0; d < 6; d++)
+                {
+                    var n = Board.Get(h.Neighbor(d));
+                    if (n == null) continue;
+                    around++;
+                    if (Edges.IsTransport(n.At((d + 3) % 6))) lines++;
+                }
+                if (around < 3 && lines < 2) continue;
+                spots.Add(h); odds.Add(around + (lines >= 2 ? lines * 6 : lines));
+            }
+            if (spots.Count == 0) return false;
+            at = spots[rng.Weighted(odds.ToArray())];
+            return true;
         }
 
         void RefreshMods()
@@ -279,10 +338,28 @@ namespace Hexpunk.Core
             if (ContractOffer == null && Contracts.Count < 3 && Turn >= nextOffer)
             {
                 int a = rng.Range(Factions.Count), b = (a + 1 + rng.Range(Factions.Count - 1)) % Factions.Count;
-                ContractOffer = new[] { Factions.Offer(this, rng, (Faction)a), Factions.Offer(this, rng, (Faction)b) };
+                var first = Fresh((Faction)a, null);
+                ContractOffer = new[] { first, Fresh((Faction)b, first) };
                 news.Add(new News { Kind = NewsKind.ContractOffer });
             }
         }
+
+        /// A contract that asks for something else than the ones already running.
+        Contract Fresh(Faction f, Contract other)
+        {
+            Contract c = null;
+            for (int tries = 0; tries < 8; tries++)
+            {
+                c = Factions.Offer(this, rng, f);
+                bool twin = other != null && Same(c, other);
+                foreach (var x in Contracts) twin |= Same(c, x);
+                if (!twin) break;
+            }
+            return c;
+        }
+
+        static bool Same(Contract a, Contract b) =>
+            a.Goal == b.Goal && (a.Goal != Goal.District || a.Type == b.Type) && (a.Goal != Goal.Need || a.Need == b.Need);
 
         void StepResearch(List<News> news)
         {
@@ -345,32 +422,6 @@ namespace Hexpunk.Core
             if (Hand.Count == 0 && Stack > 0) return;
             Over = true;
             news.Add(new News { Kind = NewsKind.GameOver });
-        }
-
-        // -------------------------------------------------------------- saving
-
-        /// A save is the seed and every move; loading plays them again.
-        public string Save()
-        {
-            var sb = new StringBuilder("HEXPUNK 1\n");
-            sb.Append(Seed.ToString(CultureInfo.InvariantCulture)).Append('\n');
-            foreach (var m in Moves)
-                sb.Append((int)m.Kind).Append(' ').Append(m.Choice).Append(' ').Append(m.Pos.Q).Append(' ').Append(m.Pos.R).Append(' ').Append(m.Rot).Append('\n');
-            return sb.ToString();
-        }
-
-        public static Game Load(string text)
-        {
-            var lines = text.Split('\n');
-            if (lines.Length < 2 || lines[0].Trim() != "HEXPUNK 1") throw new FormatException("Not a Hexpunk save");
-            var g = new Game(ulong.Parse(lines[1], CultureInfo.InvariantCulture));
-            for (int i = 2; i < lines.Length; i++)
-            {
-                if (lines[i].Length == 0) continue;
-                var p = Array.ConvertAll(lines[i].Split(' '), s => int.Parse(s, CultureInfo.InvariantCulture));
-                g.Do(new Move { Kind = (MoveKind)p[0], Choice = p[1], Pos = new Hex(p[2], p[3]), Rot = p[4] });
-            }
-            return g;
         }
     }
 }

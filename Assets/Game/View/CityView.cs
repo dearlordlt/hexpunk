@@ -23,7 +23,7 @@ namespace Hexpunk.View
         readonly Dictionary<Hex, Piece> pieces = new Dictionary<Hex, Piece>();
         readonly Queue<Piece> rebuild = new Queue<Piece>();
         readonly List<MeshRenderer> sockets = new List<MeshRenderer>();
-        Mesh socketGood, socketDim;
+        Mesh socketGood, socketDim, socketGold;
         MaterialPropertyBlock block;
         Piece ghost;
         Card ghostCard; int ghostRot = -1; float ghostYaw, ghostTurn;
@@ -37,6 +37,7 @@ namespace Hexpunk.View
             mesher = m; City = city; HoloMat = holo;
             block = new MaterialPropertyBlock();
             socketGood = mesher.Socket(new Color(0.15f, 1f, 0.8f));
+            socketGold = mesher.Socket(new Color(1f, 0.62f, 0.08f));
             socketDim = mesher.Socket(new Color(0.10f, 0.08f, 0.2f));
         }
 
@@ -148,8 +149,7 @@ namespace Hexpunk.View
             if (card != null)
                 foreach (var h in board.Frontier)
                 {
-                    bool fits = false;
-                    for (int r = 0; r < 6 && !fits; r++) fits = board.Check(card, h, r).Legal;
+                    var fit = board.Best(card, h, out _);
                     if (n == sockets.Count)
                     {
                         var go = new GameObject("Socket");
@@ -162,7 +162,7 @@ namespace Hexpunk.View
                     }
                     var s = sockets[n++];
                     s.transform.localPosition = Layout.World(h) + Vector3.down * 0.35f;
-                    s.GetComponent<MeshFilter>().sharedMesh = fits ? socketGood : socketDim;
+                    s.GetComponent<MeshFilter>().sharedMesh = !fit.Legal ? socketDim : fit.Perfect && Game.PerfectTiles(fit.Neighbors) > 0 ? socketGold : socketGood;
                     s.gameObject.SetActive(true);
                 }
             for (; n < sockets.Count; n++) sockets[n].gameObject.SetActive(false);

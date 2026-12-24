@@ -27,7 +27,7 @@ namespace Hexpunk.Core
         /// Mood lost when everything around the homes clashes with them.
         public const float MaxClutter = 1.0f;
         /// Big cities expect more: demand doubles at this many people.
-        public const float DemandDoubles = 5000f;
+        public const float DemandDoubles = 11000f;
         public const int LandmarkRadius = 3;
     }
 
@@ -150,6 +150,24 @@ namespace Hexpunk.Core
                     if (road >= 0) { d.OnRoad = true; d.Stops.Add((road, t)); }
                     if (mag >= 0) { d.OnMaglev = true; d.Stops.Add((mag, t)); }
                     report.ByTile[t.Index, k] = d;
+                }
+            }
+
+            // Stations: whoever can get to one by road also reaches the maglev from there, and the other way round.
+            foreach (var t in tiles)
+            {
+                if (!t.Card.Station) continue;
+                int road = Find(t.Index * Types + (int)Edge.Road), mag = Find(t.Index * Types + (int)Edge.Maglev);
+                foreach (var d in report.Districts)
+                {
+                    bool byRoad = false, byMag = false;
+                    foreach (var (net, at) in d.Stops)
+                    {
+                        if (net == road && at.Pos.Distance(t.Pos) <= Tuning.RoadReach[0]) byRoad = true;
+                        if (net == mag && at.Pos.Distance(t.Pos) <= Tuning.MaglevReach[0]) byMag = true;
+                    }
+                    if (byRoad && !byMag) { d.Stops.Add((mag, t)); d.OnMaglev = true; }
+                    if (byMag && !byRoad) { d.Stops.Add((road, t)); d.OnRoad = true; }
                 }
             }
 

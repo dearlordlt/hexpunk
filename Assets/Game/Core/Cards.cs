@@ -30,11 +30,16 @@ namespace Hexpunk.Core
         /// Output multiplier: 1 normally, more for faction and black-market cards.
         public readonly float Power;
         public readonly Faction? Brand;
+        /// Cut for one particular gap in this city.
+        public readonly bool Fitted;
 
-        public Card(Edge[] e, float power = 1f, Faction? brand = null, Landmark landmark = Landmark.None)
+        public Card(Edge[] e, float power = 1f, Faction? brand = null, Landmark landmark = Landmark.None, bool fitted = false)
         {
-            E = e; Power = power; Brand = brand; Landmark = landmark;
+            E = e; Power = power; Brand = brand; Landmark = landmark; Fitted = fitted;
         }
+
+        /// Road and maglev on one tile: people change between them here.
+        public bool Station => Landmark != Landmark.None || (Count(Edge.Road) > 0 && Count(Edge.Maglev) > 0);
 
         public Edge At(int dir, int rot) => E[(dir - rot + 12) % 6];
 
@@ -79,8 +84,9 @@ namespace Hexpunk.Core
         public static Card Draw(Rng rng, float[] weights, float power = 1f, Faction? brand = null)
         {
             float roll = rng.Value();
-            if (roll < 0.27f) return Transport(rng, weights, Edge.Road, power, brand);
-            if (roll < 0.355f) return Transport(rng, weights, Edge.Maglev, power, brand);
+            if (roll < 0.30f) return Lines(rng, weights, RoadShapes[rng.Weighted(RoadOdds)], power, brand);
+            if (roll < 0.375f) return Lines(rng, weights, MaglevShapes[rng.Weighted(MaglevOdds)], power, brand);
+            if (roll < 0.42f) return Lines(rng, weights, StationShapes[rng.Weighted(StationOdds)], power, brand);
 
             var split = Splits[rng.Weighted(SplitWeights)];
             var e = new Edge[6];
@@ -95,30 +101,56 @@ namespace Hexpunk.Core
             return new Card(e, power, brand);
         }
 
-        static Card Transport(Rng rng, float[] weights, Edge kind, float power, Faction? brand)
+        // One letter per side: r road, m maglev, dot for a district.
+        static readonly string[] RoadShapes = { "r..r..", "r.r...", "rr....", "r.r.r.", "rr.r..", "r.rr..", "rr.rr.", "r....." };
+        static readonly float[] RoadOdds = { 3f, 2.6f, 1.3f, 0.9f, 0.6f, 0.6f, 0.3f, 0.7f };
+        static readonly string[] MaglevShapes = { "m..m..", "m.m...", "m.....", "m.m.m." };
+        static readonly float[] MaglevOdds = { 3f, 1.6f, 0.6f, 0.4f };
+        // Stations: the high line meets the street.
+        static readonly string[] StationShapes = { "r..m..", "r.m...", "rm....", "rm.r..", "r.mr..", "rm.rm.", "m.rm.." };
+        static readonly float[] StationOdds = { 2f, 1.2f, 1f, 1.2f, 1.2f, 1f, 1f };
+
+        static Card Lines(Rng rng, float[] weights, string shape, float power, Faction? brand)
         {
             var e = new Edge[6];
-            var isLine = new bool[6];
-            isLine[0] = true;
-            float shape = rng.Value();
-            if (kind == Edge.Maglev || shape < 0.5f) isLine[3] = true;          // straight
-            else if (shape < 0.85f) isLine[2] = true;                           // bend
-            else { isLine[2] = true; isLine[4] = true; }                        // junction
-
             var used = new List<int>();
             int current = Pick(rng, weights, used);
             used.Add(current);
             for (int i = 0; i < 6; i++)
             {
-                if (isLine[i])
-                {
-                    e[i] = kind;
-                    // The other side of the line is often a different district.
-                    if (i > 0 && used.Count < 3 && rng.Value() < 0.7f) { current = Pick(rng, weights, used); used.Add(current); }
-                }
-                else e[i] = (Edge)current;
+                if (shape[i] == '.') { e[i] = (Edge)current; continue; }
+                e[i] = shape[i] == 'r' ? Edge.Road : Edge.Maglev;
+                // The other side of a line is often a different district.
+                if (i > 0 && used.Count < 3 && rng.Value() < 0.7f) { current = Pick(rng, weights, used); used.Add(current); }
             }
             return new Card(e, power, brand);
+        }
+
+        /// A tile cut for one empty place: its lines connect there and most districts match.
+        public static Card Fitted(Rng rng, float[] weights, Board board, Hex at)
+        {
+            var e = new Edge[6];
+            var none = new List<int>();
+            bool lines = false;
+            int last = -1;
+            for (int d = 0; d < 6; d++)
+            {
+                var n = board.Get(at.Neighbor(d));
+                if (n == null) { e[d] = Edge.Any; continue; }
+                var facing = n.At((d + 3) % 6);
+                if (Edges.IsTransport(facing)) lines = true;
+                e[d] = facing == Edge.Any ? (Edge)Pick(rng, weights, none) : facing;
+                if (Edges.IsDistrict(e[d])) last = (int)e[d];
+            }
+            // Open sides carry on with what is already there, so the tile does not look like patchwork.
+            for (int d = 0; d < 6; d++)
+                if (e[d] == Edge.Any) { if (last < 0 || rng.Value() < 0.35f) last = Pick(rng, weights, none); e[d] = (Edge)last; }
+            // A place without lines gets one side of its own; there it is only a help, not a gift.
+            if (!lines) { int d = rng.Range(6); e[d] = (Edge)Pick(rng, weights, none); }
+            int turn = rng.Range(6);
+            var turned = new Edge[6];
+            for (int d = 0; d < 6; d++) turned[(d + turn) % 6] = e[d];
+            return new Card(turned, 1f, null, Landmark.None, true);
         }
 
         static int Pick(Rng rng, float[] weights, List<int> used)

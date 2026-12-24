@@ -520,6 +520,15 @@ def _(k): k.cyl(0, 0, 0, .2, .45, "metal", n=10); k.dome(0, 0, .45, .2, "metal",
 def _(k): k.box(0, 0, 0, .05, .05, 1.2, "metal"); k.box(0, 0, 1.2, .09, .09, .09, "warn"); [k.box(0, 0, z, .3, .02, .02, "metal", bottom=True) for z in (.6, .8, 1.0)]
 @model("Prop_Pylon")
 def _(k): k.box(0, 0, 0, .3, .3, 1.75, "dark", scale=.7); k.box(0, 0, 1.0, .32, .32, .06, "neon")
+@model("Prop_Station")
+def _(k):                                             # stands on the roundabout, trains stop on top
+    k.cyl(0, 0, 0, .3, .1, "dark", "neon2", n=12); k.cyl(0, 0, .1, .17, 1.45, "glass", n=10); k.cyl(0, 0, .1, .1, 1.45, "holo", n=8)
+    k.cyl(0, 0, 1.5, .5, .16, "dark", "metal", n=14, scale=2.1, bottom=True); k.ring(0, 0, 1.63, 1.07, .07, .07, "neon", n=28); k.ring(0, 0, 1.5, .62, .05, .05, "neon2", n=20)
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2; x, y = math.cos(a), math.sin(a)
+        k.beam((x * .98, y * .98, 1.66), (x * .98, y * .98, 2.75), .07, "metal"); k.box(x * .86, y * .86, 1.7, .3, .06, .28, "ad", rot=a + math.pi / 2)
+    k.ring(0, 0, 2.72, .86, .5, .09, "dark", n=24); k.ring(0, 0, 2.82, 1.1, .06, .06, "neon", n=28); k.ring(0, 0, 2.82, .6, .05, .05, "neon2", n=20)
+    k.ring(0, 0, 3.1, .8, .03, .34, "holo", n=24, gap=6)
 @model("Prop_Bridge")
 def _(k): k.box(0, 0, 0, .35, 1.0, .06, "dark", bottom=True); k.box(0, 0, .06, .3, 1.0, .28, "holo"); k.box(-.16, 0, .02, .03, 1.0, .05, "neon"); k.box(.16, 0, .02, .03, 1.0, .05, "neon")
 @model("Prop_Balloon")

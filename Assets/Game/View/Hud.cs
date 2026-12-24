@@ -11,7 +11,7 @@ namespace Hexpunk.View
     {
         public Action<int> PickCard;
         public Action<Move> Decide;
-        public Action NewGame, Continue, Resume, ToTitle, Quit;
+        public Action NewGame, Continue, KeepBuilding, Resume, ToTitle, Quit;
         public Action<string, float> Setting;
 
         CardArt art;
@@ -91,6 +91,7 @@ namespace Hexpunk.View
         {
             Show(city, on); Show(inbox, on); Show(hand, on); Show(hintRow, on); Show(toasts, on);
             if (!on) { Show(tip, false); art?.Hide(0); }
+            else if (over != null) Show(over, false);
         }
 
         // ------------------------------------------------------------ city panel
@@ -122,7 +123,7 @@ namespace Hexpunk.View
             gaugeNum.text = Pct(g.Mood);
             verdict.text = g.Turn < 10 ? "New town" : Texts.Verdict(g.Verdict);
             verdict.style.color = Palette.MoodColor(g.Mood);
-            people.text = $"{g.Report.Pop:0} people\n{g.Points} points";
+            people.text = $"{g.Report.Pop:0} people\n<color=#FFC24D>+{Game.GoalTiles} tiles at {g.NextGoal}</color>\n{g.Points} points";
             Compare(null);
         }
 
@@ -260,6 +261,7 @@ namespace Hexpunk.View
                         if (e < 7) Text(chip, n.ToString(), "num").style.marginLeft = 4;
                     }
                     if (c.Brand.HasValue) Tag(card, $"{Texts.Faction[(int)c.Brand.Value]} x{c.Power:0.#}", Palette.Factions[(int)c.Brand.Value]);
+                    else if (c.Fitted) Tag(card, "Made to fit", new Color(1f, 0.68f, 0.15f));
                     else if (c.Power > 1f) Tag(card, $"Black market x{c.Power:0.#}", Palette.Main[(int)Edge.Any]);
                 }
                 Text(card, (i + 1).ToString(), "card-key", "num");
@@ -432,7 +434,9 @@ namespace Hexpunk.View
             void Stat(string a, string b) { var r = Box(s, "stat"); Text(r, a, "dim"); Text(r, b, "num"); }
             Box(s).style.height = 12; Stat("People", $"{g.Report.Pop:0}"); Stat("Tiles placed", g.Turn.ToString()); Stat("Perfect tiles", g.Perfects.ToString());
             Stat("Contracts done", g.ContractsDone.ToString()); Stat("Points", g.Points.ToString());
-            var buttons = Box(s, "row"); buttons.style.justifyContent = Justify.Center; buttons.style.marginTop = 16;
+            var go = Click(s, $"Keep building  (+{Game.EncoreTiles} tiles)", () => { Show(over, false); KeepBuilding(); }, "big-btn", "big-main");
+            go.style.width = Length.Percent(97); go.style.marginTop = 18;
+            var buttons = Box(s, "row"); buttons.style.justifyContent = Justify.Center;
             Click(buttons, "New city", () => { Show(over, false); NewGame(); }, "big-btn").style.width = 230;
             Click(buttons, "Title", () => { Show(over, false); ToTitle(); }, "big-btn").style.width = 230;
         }

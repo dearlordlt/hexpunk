@@ -62,6 +62,7 @@ namespace Hexpunk.View
             hud.Decide = Do;
             hud.NewGame = () => Begin(new Game((ulong)DateTime.Now.Ticks));
             hud.Continue = LoadSaved;
+            hud.KeepBuilding = KeepBuilding;
             hud.Resume = () => { };
             hud.ToTitle = Title;
             hud.Quit = Application.Quit;
@@ -105,7 +106,7 @@ namespace Hexpunk.View
             if (mode == Mode.Play) Save();
             mode = Mode.Title;
             hud.Playing(false);
-            hud.ShowTitle(true, File.Exists(SavePath));
+            hud.ShowTitle(true, CanContinue());
             // Behind the title a city builds itself.
             Attach(new Game((ulong)UnityEngine.Random.Range(1, 9999)));
             pilot = new Pilot(7);
@@ -132,6 +133,21 @@ namespace Hexpunk.View
             if (g.Over) Finish();
         }
 
+        bool CanContinue()
+        {
+            try { return File.Exists(SavePath) && Game.CanLoad(File.ReadAllText(SavePath)); }
+            catch (IOException) { return false; }
+        }
+
+        /// After the verdict: more tiles, same city.
+        void KeepBuilding()
+        {
+            game.Do(Move.Pick(MoveKind.KeepBuilding, 0));
+            Begin(game);
+            Save();
+            hud.Toast($"{Game.EncoreTiles} more tiles. The city goes on!", Palette.Main[(int)Edge.Maglev]);
+        }
+
         void LoadSaved()
         {
             try { Begin(Game.Load(File.ReadAllText(SavePath))); }
@@ -155,7 +171,7 @@ namespace Hexpunk.View
             mode = Mode.Over;
             Select(-1);
             hud.Playing(false); hud.ShowOver(game);
-            rig.Locked = true; rig.Tilt = 0.8f; rig.Shift = 0.17f; rig.Spin = 5f; rig.Frame(view.Extent, 0.8f);
+            rig.Locked = true; rig.Tilt = 1f; rig.Shift = 0.15f; rig.Spin = 5f; rig.Frame(view.Extent, 0.8f * Mathf.Lerp(1f, 0.62f, Mathf.InverseLerp(1.8f, 3.5f, rig.Cam.aspect)));
             Sound.Play(game.Mood > 0.6f ? "finale" : "event", 0.9f);
         }
 
@@ -179,9 +195,9 @@ namespace Hexpunk.View
 
         public void Do(Move m)
         {
-            int count = game.Board.Tiles.Count, moves = game.Moves.Count;
+            int count = game.Board.Tiles.Count, moves = game.MoveCount;
             var news = game.Do(m);
-            if (game.Moves.Count == moves) return;
+            if (game.MoveCount == moves) return;
             if (game.Board.Tiles.Count > count) view.Add(game, game.Board.Tiles[count], true);
             if (mode == Mode.Title) { Refresh(); return; }
             Tell(news);
@@ -202,11 +218,13 @@ namespace Hexpunk.View
                 {
                     case NewsKind.Placed: if (n.Value > 0) hud.Pop("+" + n.Value, at, new Color(0.75f, 0.95f, 1f)); break;
                     case NewsKind.Perfect:
-                        hud.Pop("PERFECT  +1 tile", at + Vector3.up * 1.5f, new Color(1f, 0.85f, 0.3f));
+                        hud.Pop(n.Value == 0 ? "Perfect!" : $"PERFECT  +{n.Value} {(n.Value == 1 ? "tile" : "tiles")}", at + Vector3.up * 1.5f, new Color(1f, 0.85f, 0.3f));
                         air.Burst(at + Vector3.up * 2f, new Color(1f, 0.8f, 0.25f), 90, 7f); Sound.Play("perfect", 0.8f); break;
                     case NewsKind.Enclosed:
                         hud.Pop("Closed in  +1 tile", at + Vector3.up * 1.2f, Palette.Good);
                         air.Shockwave(at, Palette.Good, 90); Sound.Play("perfect", 0.6f, 1.2f); break;
+                    case NewsKind.Milestone:
+                        hud.Toast($"{n.Value} people live here now: +{Game.GoalTiles} tiles", new Color(1f, 0.75f, 0.3f)); Sound.Play("contract", 0.8f, 0.9f); break;
                     case NewsKind.ContractOffer: Sound.Play("message", 0.6f); break;
                     case NewsKind.ContractDone:
                         hud.Toast($"Contract done for {Texts.Voice[(int)n.Faction]}: +{n.Value} tiles", Palette.Factions[(int)n.Faction]);
@@ -294,7 +312,7 @@ namespace Hexpunk.View
                     previewCard = card; previewAt = hover; previewRot = rot;
                 }
                 hud.Compare(preview);
-                hud.Hint(fit.Perfect ? "Perfect fit: every side matches" : fit.Neighbors == 1 ? (fit.Matches == 1 ? "This side matches" : "This side does not match, which is allowed") : $"{fit.Matches} of {fit.Neighbors} sides match");
+                hud.Hint(fit.Perfect ? (Game.PerfectTiles(fit.Neighbors) is var gift && gift > 0 ? $"Perfect fit: +{gift} {(gift == 1 ? "tile" : "tiles")}" : "Every side matches. With 3 or more neighbors it earns a tile.") : fit.Neighbors == 1 ? (fit.Matches == 1 ? "This side matches" : "This side does not match, which is allowed") : $"{fit.Matches} of {fit.Neighbors} sides match");
                 if (click) Do(Move.Place(selected, hover, rot));
                 return;
             }
@@ -313,9 +331,10 @@ namespace Hexpunk.View
                 case 1: return "Same colors side by side grow into one district. Roads must meet roads, maglev must meet maglev.";
                 case 2: return "Homes want jobs, food, goods, fun, green and transit nearby. Point at them to see what they miss.";
                 case 3: return "Industry next to homes makes smog. Parks next to homes make everybody happy.";
-                case 4: return "Touch 3 or more tiles and match every side: a perfect fit earns an extra tile.";
+                case 4: return "Golden places are perfect fits: match every side of 3 or more neighbors to earn tiles.";
                 case 5: return "Too far to walk? Districts on the same road or maglev line reach each other.";
-                case 6: return "Contracts, top right, earn most of your tiles.";
+                case 6: return "Contracts, new people and perfect fits all earn tiles. Play well and the city never has to end.";
+                case 7: return "Stations join roads and maglev, so people can change between them.";
                 default: return "Pick one of the glowing places. R turns the tile.";
             }
         }

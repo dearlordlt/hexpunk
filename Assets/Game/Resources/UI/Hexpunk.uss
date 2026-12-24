@@ -11,6 +11,7 @@
 .city { position: absolute; left: 26px; top: 24px; width: 326px; }
 .gauge { flex-shrink: 0; width: 112px; height: 112px; align-items: center; justify-content: center; margin-right: 16px; }
 .gauge-num { font-size: 34px; }
+.city Label { margin: 0; padding: 0; }
 .verdict { font-size: 29px; -unity-font-definition: resource("Fonts/Gabarito-Black"); margin-bottom: 2px; }
 .need { height: 29px; margin-top: 5px; }
 .need Label { margin: 0; padding: 0; }
@@ -57,6 +58,7 @@
 .logo { font-size: 178px; -unity-font-definition: resource("Fonts/Gabarito-Black"); letter-spacing: 22px; color: rgb(255, 238, 250); text-shadow: 0 0 38px rgb(255, 40, 160); -unity-text-outline-width: 2px; -unity-text-outline-color: rgb(255, 70, 175); margin-bottom: -12px; }
 .tagline { padding: 4px 18px; border-radius: 16px; background-color: rgba(8, 4, 22, 0.8); font-size: 27px; color: var(--cyan); letter-spacing: 5px; margin-bottom: 46px; text-shadow: 0 0 14px rgb(0, 40, 60); }
 .big-btn { -unity-text-align: middle-center; width: 330px; height: 62px; margin: 7px; font-size: 25px; -unity-font-definition: resource("Fonts/Gabarito-Bold"); color: var(--ink); background-color: rgba(18, 11, 48, 0.95); border-width: 2px; border-color: rgba(150, 110, 255, 0.55); border-radius: 16px; transition: background-color 0.13s, border-color 0.13s, scale 0.13s; }
+.big-main { border-color: var(--cyan); }
 .big-btn:hover { background-color: rgb(110, 18, 84); border-color: var(--pink); scale: 1.04 1.04; }
 .stat Label { margin: 0; padding: 0; }
 .sheet { background-color: rgba(11, 8, 28, 0.985); width: 560px; padding: 30px 38px; }

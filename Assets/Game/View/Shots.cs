@@ -135,6 +135,28 @@ namespace Hexpunk.View
                         }
                         break;
                     case "life": Debug.Log("HEXPUNK life " + main.LifeLine()); break;
+                    case "station":     // look at the first station
+                        int few = 9;
+                        foreach (var t in main.Current.Board.Tiles)
+                        {
+                            if (t.Card.Count(Edge.Road) == 0 || t.Card.Count(Edge.Maglev) == 0) continue;
+                            int near = 0; for (int d = 0; d < 6; d++) if (main.Current.Board.Get(t.Pos.Neighbor(d)) != null) near++;
+                            if (near < few) { few = near; main.Rig.Target = Layout.World(t.Pos); }
+                        }
+                        break;
+                    case "gold":        // hold a card that has a golden place
+                        for (int guard = 0; guard < 60; guard++)
+                        {
+                            bool found = false; var g3 = main.Current;
+                            for (int k = 0; k < g3.Hand.Count && !found; k++) foreach (var h in g3.Board.Frontier)
+                            {
+                                var f = g3.Board.Best(g3.Hand[k], h, out int turn);
+                                if (f.Perfect && f.Neighbors >= 3) { int a = k; Aim = () => main.Point(h, a, turn); main.Rig.Target = Layout.World(h); found = true; break; }
+                            }
+                            if (found) break; main.Do(pilot.Next(g3));
+                        }
+                        break;
+                    case "more": main.Interface.KeepBuilding(); break;
                     case "party": main.Air.Party = 1f; break;
                     case "tilt": main.Rig.Tilt = F(p[1]); break;
                     case "wait": { float t = F(p[1]); while (t > 0f) { t -= Time.deltaTime; yield return null; } break; }

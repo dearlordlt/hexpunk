@@ -58,7 +58,7 @@ namespace Hexpunk.Core
 
         public static Contract Offer(Game g, Rng rng, Faction f)
         {
-            var c = new Contract { Faction = f, Expires = g.Turn + 32 };
+            var c = new Contract { Faction = f, Expires = g.Turn + 40 };
             var r = g.Report;
             float roll = rng.Value();
             if (roll < 0.5f)
@@ -66,7 +66,7 @@ namespace Hexpunk.Core
                 c.Goal = Goal.District;
                 c.Type = Likes[(int)f][rng.Range(2)];
                 c.Target = r.Largest(c.Type) + rng.Range(4, 8);
-                c.Cards = 4 + (c.Target >= 14 ? 1 : 0);
+                c.Cards = 5 + (c.Target >= 16 ? 1 : 0) + (c.Target >= 30 ? 1 : 0);
             }
             else if (roll < 0.72f)
             {
@@ -75,27 +75,27 @@ namespace Hexpunk.Core
                 int now = (int)(r.Needs[(int)c.Need] * 100f);
                 if (now >= 88) { c.Goal = Goal.People; c.Target = Round(r.Pop + 80f + g.Turn, 10); }
                 else c.Target = Math.Min(95, Round(now + rng.Range(12, 24), 5));
-                c.Cards = 5;
+                c.Cards = 6;
             }
             else if (roll < 0.86f)
             {
                 c.Goal = Goal.Perfects;
                 c.Baseline = g.Perfects;
-                c.Target = rng.Range(2, 5);
-                c.Cards = c.Target + 1;
+                c.Target = rng.Range(3, 6);
+                c.Cards = c.Target + 2;
             }
             else if (f == Faction.Synth)
             {
                 c.Goal = Goal.Linked;
                 int now = c.Progress(g);
                 c.Target = now + rng.Range(1, 3);
-                c.Cards = 5;
+                c.Cards = 6;
             }
             else
             {
                 c.Goal = Goal.People;
                 c.Target = Round(r.Pop + rng.Range(60, 130) + g.Turn, 10);
-                c.Cards = 5;
+                c.Cards = 6;
             }
             return c;
         }

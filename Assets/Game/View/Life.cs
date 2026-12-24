@@ -200,10 +200,16 @@ namespace Hexpunk.View
                     if (f.sqrMagnitude < 1e-6f) continue;
                     var look = Quaternion.LookRotation(f);
                     float grow = Mathf.Clamp01(at * 5f) * (r.Ends ? Mathf.Clamp01((r.Path.Count - at) * 5f) : 1f) * Mathf.Clamp01(r.Age * 1.5f);
+                    if (kind == Edge.Road)
+                    {
+                        p += look * Vector3.right * 0.28f;
+                        // Around the roundabout, not through what stands in the middle.
+                        if (TileMesher.Roundabout(leg.Tile.Card) && p.sqrMagnitude < 0.55f) p = (p.sqrMagnitude < 0.01f ? look * Vector3.right : p.normalized) * 0.742f;
+                        p += Vector3.up * 0.04f;
+                    }
                     p += Layout.World(leg.Tile.Pos);
                     if (kind == Edge.Road)
                     {
-                        p += look * Vector3.right * 0.28f + Vector3.up * 0.04f;
                         (r.Model == 0 ? carB : carA).At.Add(Matrix4x4.TRS(p, look, Vector3.one * grow * 1.15f));
                     }
                     else train.At.Add(Matrix4x4.TRS(p + Vector3.up * (TileMesher.TrackHeight + 0.06f), look, new Vector3(1, 1, 1) * grow));

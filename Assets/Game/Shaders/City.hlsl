@@ -131,7 +131,7 @@ Look CityLook(CityOut i)
         o.albedo = lerp(float3(0.075, 0.08, 0.125), float3(0.03, 0.045, 0.08), pane);
         o.smooth = lerp(0.4, 0.9, pane);
         float3 near = tint * on * pane * lerp(0.5, 1, h);
-        float3 avg = lerp(c, float3(1, 0.75, 0.6), 0.4) * share * 0.4;
+        float3 avg = lerp(c, float3(0.9, 0.6, 0.75), 0.25) * share * 0.27;
         o.glow = lerp(near, avg, far) * lerp(0.7, 2.6, night) * lerp(1, buzz, 0.7);
     }
     else if (kind == K_NEON || kind == K_RIM)

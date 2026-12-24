@@ -27,7 +27,7 @@ namespace Hexpunk.Core
         public int Side;
         public int Neighbors, Matches;
         public bool Legal => Refusal == Refusal.None;
-        public bool Perfect => Legal && Neighbors >= 3 && Matches == Neighbors;
+        public bool Perfect => Legal && Neighbors >= 2 && Matches == Neighbors;
     }
 
     public sealed class Board
@@ -81,6 +81,20 @@ namespace Hexpunk.Core
             }
             if (f.Neighbors == 0) f.Refusal = Refusal.NotTouching;
             return f;
+        }
+
+        /// The best this card can do at a place, over all rotations.
+        public Fit Best(Card card, Hex pos, out int rot)
+        {
+            var best = new Fit { Refusal = Refusal.Occupied };
+            rot = 0;
+            for (int r = 0; r < 6; r++)
+            {
+                var f = Check(card, pos, r);
+                if (!f.Legal) continue;
+                if (!best.Legal || (f.Perfect && !best.Perfect) || (f.Perfect == best.Perfect && f.Matches > best.Matches)) { best = f; rot = r; }
+            }
+            return best;
         }
 
         /// True when all six neighbours exist and match.

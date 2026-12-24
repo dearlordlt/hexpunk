@@ -31,6 +31,9 @@ namespace Hexpunk.Core
         ulong s;
         public Rng(ulong seed) { s = seed * 0x9E3779B97F4A7C15UL + 0x1234567DEADBEEFUL; if (s == 0) s = 1; }
 
+        /// The exact position in the sequence, for saves.
+        public ulong State { get => s; set => s = value; }
+
         public ulong NextULong()
         {
             s ^= s << 13; s ^= s >> 7; s ^= s << 17;
