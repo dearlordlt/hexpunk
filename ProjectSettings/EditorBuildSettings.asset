@@ -6,7 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Diorama/CyberCity.unity
-    guid: 8db5b5641078bcf96ac5077071fa2f37
+    path: Assets/Game/Hexpunk.unity
+    guid: d89e6168f9b82dd3ba7268096c5fbc36
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

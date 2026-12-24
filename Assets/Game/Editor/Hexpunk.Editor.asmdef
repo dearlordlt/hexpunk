@@ -1,0 +1,1 @@
+{ "name": "Hexpunk.Editor", "rootNamespace": "Hexpunk.EditorTools", "references": ["Hexpunk.Core", "Hexpunk.View", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.InputSystem"], "includePlatforms": ["Editor"] }
