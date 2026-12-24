@@ -63,6 +63,8 @@ namespace Hexpunk.View
             hud.NewGame = () => Begin(new Game((ulong)DateTime.Now.Ticks));
             hud.Continue = LoadSaved;
             hud.KeepBuilding = KeepBuilding;
+            hud.LookAtGoal = LookAtGoal;
+            hud.OpenPost = p => { rig.Target = Middle(p.Place); rig.Zoom = Mathf.Min(rig.Zoom, 42f); view.Highlight(new HashSet<Tile>(p.Place.Tiles)); goalShown = true; showUntil = Clock + 3.5f; };
             hud.Resume = () => { };
             hud.ToTitle = Title;
             hud.Quit = Application.Quit;
@@ -128,9 +130,110 @@ namespace Hexpunk.View
             mode = Mode.Play; pilot = null;
             hud.ShowTitle(false, false); hud.Playing(true);
             Attach(g); Refresh();
+            hud.ClearFeed(); feed.Clear();
             rig.Locked = false; rig.Spin = 0f; rig.Tilt = 0f; rig.Shift = 0f; rig.Frame(view.Extent); rig.Zoom = Mathf.Min(rig.Zoom, 60f);
             Select(0);
             if (g.Over) Finish();
+        }
+
+        /// Shows in the city what a goal is about.
+        void LookAtGoal(Contract c)
+        {
+            goalShown = c != null;
+            HashSet<Tile> tiles = null;
+            if (c != null && (c.Goal == Goal.District || c.Goal == Goal.Linked))
+            {
+                District best = null;
+                tiles = new HashSet<Tile>();
+                foreach (var d in game.Report.Districts)
+                {
+                    if (c.Goal == Goal.Linked) { if (d.Type == Edge.Habitat && d.OnMaglev) tiles.UnionWith(d.Tiles); }
+                    else if (d.Type == c.Type && (best == null || d.Size > best.Size)) best = d;
+                }
+                if (best != null) tiles.UnionWith(best.Tiles);
+            }
+            view.Highlight(tiles);
+        }
+
+        // ------------------------------------------------------------ name tags
+
+        bool goalShown, names = true; float showUntil = -1f;
+        readonly Feed feed = new Feed();
+
+        static Vector3 Middle(District d)
+        {
+            var m = Vector3.zero;
+            foreach (var t in d.Tiles) m += Layout.World(t.Pos);
+            return m / d.Tiles.Count;
+        }
+
+        List<Hud.NameTag> cityTags, tileTags;
+        Card tagCard; Core.Hex tagAt; int tagRot = -1;
+
+        /// One sign per district that is big enough to matter, on its most central tile.
+        void NameDistricts()
+        {
+            cityTags = new List<Hud.NameTag>();
+            var all = new List<District>(game.Report.Districts);
+            all.Sort((a, b) => b.Size - a.Size);
+            foreach (var d in all)
+            {
+                if (d.Size < 3 || cityTags.Count >= 46) break;
+                var mid = Vector3.zero;
+                foreach (var t in d.Tiles) mid += Layout.World(t.Pos);
+                mid /= d.Tiles.Count;
+                Tile best = d.Tiles[0]; float near = float.MaxValue;
+                foreach (var t in d.Tiles) { float q = (Layout.World(t.Pos) - mid).sqrMagnitude; if (q < near) { near = q; best = t; } }
+                var side = Vector3.zero;
+                for (int k = 0; k < 6; k++) if (best.At(k) == d.Type) side += Layout.Dir(k);
+                bool small = d.Size < 7;
+                cityTags.Add(new Hud.NameTag
+                {
+                    At = Layout.World(best.Pos) + Vector3.ClampMagnitude(side, 1f) * 2.4f + Vector3.up * (3.4f + d.Level * 2.4f),
+                    Icon = (Icon)(int)d.Type, Color = Palette.Main[(int)d.Type], Small = small, Text = small ? null : $"{Advisor.Name(d.Type)} {d.Size}",
+                });
+            }
+        }
+
+        /// Names on the tile in the hand, and a tick or cross on each side that touches the city.
+        void NameTile(Card card, Core.Hex at, int turn)
+        {
+            if (tagCard == card && tagAt.Equals(at) && tagRot == turn && tileTags != null) { hud.Tags(tileTags); return; }
+            tagCard = card; tagAt = at; tagRot = turn;
+            tileTags = new List<Hud.NameTag>();
+            var center = Layout.World(at) + Vector3.up * 0.8f;
+            var done = new bool[6];
+            int same = 1;
+            while (same < 6 && card.E[same] == card.E[0]) same++;
+            for (int d = 0; d < 6 && card.Landmark == Landmark.None; d++)
+            {
+                var e = card.At(d, turn);
+                if (done[d] || (same < 6 && card.At((d + 5) % 6, turn) == e)) continue;
+                int n = 0;
+                while (n < 6 && !done[(d + n) % 6] && card.At((d + n) % 6, turn) == e) { done[(d + n) % 6] = true; n++; }
+                if (Edges.IsTransport(e))
+                {
+                    // One sign in the middle is enough, however many sides the line has.
+                    if (tileTags.Exists(t => t.Icon == (Icon)(int)e)) continue;
+                    tileTags.Add(new Hud.NameTag { At = center + Vector3.up * (e == Edge.Maglev ? 3.6f : 0.4f), Icon = (Icon)(int)e, Color = Palette.Main[(int)e], Text = Advisor.Name(e) });
+                    continue;
+                }
+                var dir = n == 6 ? Vector3.zero : Layout.Dir(d + (n - 1) * 0.5f);
+                tileTags.Add(new Hud.NameTag { At = center + dir * 2.5f + Vector3.up * 2.2f, Icon = (Icon)(int)e, Color = Palette.Main[(int)e], Text = Advisor.Name(e) });
+            }
+            for (int d = 0; d < 6; d++)
+            {
+                var other = game.Board.Get(at.Neighbor(d));
+                if (other == null) continue;
+                Edge mine = card.At(d, turn), theirs = other.At((d + 3) % 6);
+                bool match = Edges.Matches(mine, theirs);
+                tileTags.Add(new Hud.NameTag
+                {
+                    At = center + Layout.Dir(d) * (Layout.Inner + 0.1f), Icon = match ? Icon.Check : Icon.Cross, Small = true,
+                    Color = match ? Palette.Good : Edges.Allowed(mine, theirs) ? new Color(1f, 0.62f, 0.2f) : Palette.Bad,
+                });
+            }
+            hud.Tags(tileTags);
         }
 
         bool CanContinue()
@@ -163,6 +266,7 @@ namespace Hexpunk.View
             Sound.RainLevel = game.Mood < 0.53f || (game.Event != null && game.Turn >= game.Event.Starts && (game.Event.Kind == Happening.AcidRain || game.Event.Kind == Happening.DataStorm)) ? 1f : 0f;
             rig.Limits = view.Extent;
             if (mode == Mode.Title) return;
+            NameDistricts(); tileTags = null;
             hud.ShowCity(game); hud.ShowInbox(game); hud.ShowHand(game, selected, rot);
         }
 
@@ -201,11 +305,19 @@ namespace Hexpunk.View
             if (game.Board.Tiles.Count > count) view.Add(game, game.Board.Tiles[count], true);
             if (mode == Mode.Title) { Refresh(); return; }
             Tell(news);
+            if (m.Kind == MoveKind.Contract)
+            {
+                var taken = game.Contracts[game.Contracts.Count - 1];
+                hud.Flash(taken);
+                hud.Toast($"New goal: {Texts.Goal(taken)}. It pays {taken.Cards} tiles.", new Color(1f, 0.72f, 0.2f));
+                Sound.Play("contract", 0.6f, 1.2f);
+            }
             // Keep playing the same slot; most of the time that is the freshly drawn card.
             int slot = m.Kind == MoveKind.Place ? Mathf.Min(m.Choice, game.Hand.Count - 1) : selected;
             Refresh();
             if (game.Over) { Save(); Finish(); return; }
             Select(slot);
+            if (m.Kind == MoveKind.Place && feed.Next(game, news) is Feed.Post post) hud.Say(post);
             Save();
         }
 
@@ -227,13 +339,13 @@ namespace Hexpunk.View
                         hud.Toast($"{n.Value} people live here now: +{Game.GoalTiles} tiles", new Color(1f, 0.75f, 0.3f)); Sound.Play("contract", 0.8f, 0.9f); break;
                     case NewsKind.ContractOffer: Sound.Play("message", 0.6f); break;
                     case NewsKind.ContractDone:
-                        hud.Toast($"Contract done for {Texts.Voice[(int)n.Faction]}: +{n.Value} tiles", Palette.Factions[(int)n.Faction]);
+                        hud.Toast($"Goal reached! {Texts.Goal(n.Contract)}: +{n.Value} tiles", Palette.Factions[(int)n.Faction]);
                         air.Burst(Layout.World(game.Board.Tiles[game.Board.Tiles.Count - 1].Pos) + Vector3.up * 9f, Palette.Factions[(int)n.Faction], 160, 9f, 0.5f, 1.6f); Sound.Play("contract", 0.9f); break;
-                    case NewsKind.ContractExpired: hud.Toast($"{Texts.Voice[(int)n.Faction]} withdrew: {Texts.Goal(n.Contract).ToLowerInvariant()}", new Color(0.6f, 0.6f, 0.7f)); break;
+                    case NewsKind.ContractExpired: hud.Toast($"Out of time: {Texts.Goal(n.Contract)}", new Color(0.6f, 0.6f, 0.7f)); break;
                     case NewsKind.FavorPack: hud.Toast($"{Texts.Faction[(int)n.Faction]} tiles join your stack, with 50% more output", Palette.Factions[(int)n.Faction]); break;
                     case NewsKind.LandmarkCard: hud.Toast($"{Texts.Voice[(int)n.Faction]} gives you the {Texts.LandmarkName(Factions.Landmarks[(int)n.Faction])}", Palette.Factions[(int)n.Faction]); Sound.Play("finale", 0.7f); break;
                     case NewsKind.TechOffer: Sound.Play("message", 0.7f, 1.2f); break;
-                    case NewsKind.TechGained: hud.Toast($"{Texts.TechName(n.Tech)}: {Texts.TechEffect(n.Tech).ToLowerInvariant()}", Palette.Main[(int)Edge.Science]); Sound.Play("contract", 0.7f, 1.15f); break;
+                    case NewsKind.TechGained: hud.Toast($"Upgrade active: {Texts.TechName(n.Tech)}. {Texts.TechEffect(n.Tech)}", Palette.Main[(int)Edge.Science]); Sound.Play("contract", 0.7f, 1.15f); break;
                     case NewsKind.EventAnnounced: hud.Toast($"{Texts.EventName(n.Event.Kind)} in 3 tiles", new Color(1f, 0.6f, 0.25f)); Sound.Play("message", 0.7f, 0.8f); break;
                     case NewsKind.EventStarted: hud.Toast($"{Texts.EventName(n.Event.Kind)} begins", new Color(1f, 0.45f, 0.2f)); Sound.Play("event", 0.8f); break;
                     case NewsKind.EventEnded: if (n.Event.Kind != Happening.BlackMarket) hud.Toast($"{Texts.EventName(n.Event.Kind)} is over", new Color(0.5f, 0.8f, 0.8f)); break;
@@ -248,6 +360,7 @@ namespace Hexpunk.View
         void Update()
         {
             Clock += Time.deltaTime;
+            if (showUntil > 0f && Clock > showUntil) { showUntil = -1f; goalShown = false; view.Highlight(null); }
             var kb = Keyboard.current; var mouse = Mouse.current;
             Vector2 pointer = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
             bool overUi = mouse != null && hud.PointerOver(pointer);
@@ -272,6 +385,7 @@ namespace Hexpunk.View
                     else hud.ShowPause(true, true);
                 }
                 if (kb.nKey.wasPressedThisFrame) Sound.Skip();
+                if (kb.lKey.wasPressedThisFrame) names = !names;
                 if (kb.hKey.wasPressedThisFrame) { hidden = !hidden; hud.HideAll(hidden); }
                 for (int i = 0; i < 6; i++) if (kb[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame && i < game.Hand.Count) Select(i);
                 if (selected >= 0 && kb.rKey.wasPressedThisFrame) Turn(kb.shiftKey.isPressed ? -1 : 1);
@@ -304,6 +418,7 @@ namespace Hexpunk.View
                 var card = game.Hand[selected];
                 var fit = game.Board.Check(card, hover, rot);
                 view.ShowGhost(card, hover, rot, fit.Legal, fit.Perfect);
+                NameTile(card, hover, rot);
                 Describe(null, pointer);
                 if (!fit.Legal) { Refuse(card, fit, pointer); hud.Compare(null); preview = null; if (click) Sound.Play("no", 0.6f); return; }
                 if (preview == null || previewCard != card || !previewAt.Equals(hover) || previewRot != rot)
@@ -317,6 +432,7 @@ namespace Hexpunk.View
                 return;
             }
             view.ShowGhost(null, default, 0, false, false);
+            hud.Tags(names ? cityTags : null);
             if (preview != null) { hud.Compare(null); preview = null; }
             hud.Hint(selected >= 0 ? Lesson() : "Pick a card below, or point at the city to see how people are doing.");
             Describe(tile, pointer);
@@ -333,7 +449,7 @@ namespace Hexpunk.View
                 case 3: return "Industry next to homes makes smog. Parks next to homes make everybody happy.";
                 case 4: return "Golden places are perfect fits: match every side of 3 or more neighbors to earn tiles.";
                 case 5: return "Too far to walk? Districts on the same road or maglev line reach each other.";
-                case 6: return "Contracts, new people and perfect fits all earn tiles. Play well and the city never has to end.";
+                case 6: return "Goals on the right, new people and perfect fits all earn tiles. Play well and the city never has to end.";
                 case 7: return "Stations join roads and maglev, so people can change between them.";
                 default: return "Pick one of the glowing places. R turns the tile.";
             }
@@ -371,6 +487,7 @@ namespace Hexpunk.View
                     if (Edges.IsDistrict(e)) d = game.Report.ByTile[tile.Index, (int)e];
                 }
             }
+            if (goalShown) return;
             if (d != tipDistrict) { tipDistrict = d; view.Highlight(d != null ? new HashSet<Tile>(d.Tiles) : null); }
             if (tile == null) { if (!(selected >= 0 && hovering && game.Board.Frontier.Contains(hover))) hud.Tip(pointer, null, default, null); return; }
             if (tile.Card.Landmark != Landmark.None)

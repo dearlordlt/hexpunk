@@ -118,6 +118,20 @@ namespace Hexpunk.View
                         at = Camera.main.WorldToScreenPoint(Layout.World(m2.Pos)); MouseState(0); yield return null; yield return null;
                         Debug.Log($"HEXPUNK spot slot {m2.Choice + 1} turn {m2.Rot} at {at.x:0},{at.y:0}"); break;
                     }
+                    case "press":       // press the button with this text
+                    {
+                        var spot = main.Interface.ButtonAt(step.Trim().Substring(6));
+                        if (spot == null) { Debug.Log("HEXPUNK no button: " + step); break; }
+                        at = spot.Value; MouseState(0); yield return null; yield return null; MouseState(1); yield return null; yield return null; MouseState(0);
+                        yield return null; yield return null; yield return null; Debug.Log("HEXPUNK pressed " + step); break;
+                    }
+                    case "until":       // until offer / tech: play without answering that kind of question
+                        for (int i = 0; i < 300 && !main.Current.Over; i++)
+                        {
+                            if (p[1] == "offer" ? main.Current.ContractOffer != null : main.Current.TechOffer != null && main.Current.ContractOffer == null) break;
+                            main.Do(pilot.Next(main.Current)); if (i % 5 == 0) yield return null;
+                        }
+                        break;
                     case "click": case "rclick":
                         MouseState(p[0] == "click" ? 1 : 2); yield return null; yield return null; MouseState(0); yield return null; yield return null; yield return null; break;
                     case "wheel": MouseState(0, F(p[1])); yield return null; MouseState(0); yield return null; break;

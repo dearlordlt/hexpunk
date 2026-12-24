@@ -36,6 +36,8 @@ namespace Hexpunk.View
             frame = Box(root, "frame"); frame.pickingMode = PickingMode.Ignore;
 
             BuildCity();
+            BuildLegend();
+            BuildFeed();
             inbox = Box(frame, "inbox"); inbox.pickingMode = PickingMode.Ignore;
             toasts = Box(frame, "toasts"); toasts.pickingMode = PickingMode.Ignore;
             hintRow = Box(frame, "hint-row"); hintRow.pickingMode = PickingMode.Ignore; hint = Text(hintRow, "", "hint");
@@ -89,7 +91,7 @@ namespace Hexpunk.View
 
         public void Playing(bool on)
         {
-            Show(city, on); Show(inbox, on); Show(hand, on); Show(hintRow, on); Show(toasts, on);
+            Show(city, on); Show(legend, on); Show(feed, on); Show(inbox, on); SideTip(null, default, null); CardTip(null, null, null); Tags(null); Show(hand, on); Show(hintRow, on); Show(toasts, on);
             if (!on) { Show(tip, false); art?.Hide(0); }
             else if (over != null) Show(over, false);
         }
@@ -113,6 +115,93 @@ namespace Hexpunk.View
                 Text(row, Texts.NeedName(need), "need-name");
                 fills[i] = Box(Box(row, "bar"), "bar-fill");
                 values[i] = Text(row, "", "need-val", "num");
+            }
+        }
+
+        VisualElement legend, legendRows; Label legendArrow;
+        void BuildLegend()
+        {
+            legend = Box(frame, "panel", "legend");
+            var head = new Button(() => { bool open = legendRows.style.display != DisplayStyle.None; Show(legendRows, !open); legendArrow.text = open ? "show" : "hide"; PlayerPrefs.SetInt("legend", open ? 0 : 1); }) { focusable = false };
+            head.RemoveFromClassList("unity-button"); head.AddToClassList("legend-head"); legend.Add(head);
+            Text(head, "WHAT IS WHAT", "section-name");
+            legendArrow = Text(head, "hide", "dim");
+            legendRows = Box(legend);
+            for (int e = 0; e < 9; e++)
+            {
+                var row = Box(legendRows, "row", "legend-row");
+                row.Add(new Glyph((Icon)e, Palette.Main[e], 21));
+                Text(row, Advisor.Name((Edge)e), "bold", "legend-name").style.color = Color.Lerp(Palette.Main[e], Color.white, 0.45f);
+                Text(row, Texts.Purpose((Edge)e), "dim");
+            }
+            bool show = PlayerPrefs.GetInt("legend", 1) == 1;
+            Show(legendRows, show); legendArrow.text = show ? "hide" : "show";
+        }
+
+        // ------------------------------------------------------------ what people say
+
+        public Action<Feed.Post> OpenPost;
+        VisualElement feed, posts;
+        const int Posts = 3;
+
+        void BuildFeed()
+        {
+            feed = Box(frame, "feed"); feed.pickingMode = PickingMode.Ignore;
+            var head = Box(feed, "row", "section");
+            Text(head, "HEXFEED", "section-name"); Text(head, "what people say", "dim").style.marginLeft = 8;
+            posts = Box(feed); posts.pickingMode = PickingMode.Ignore;
+        }
+
+        public void ClearFeed() => posts.Clear();
+
+        /// Newest on top; click one to see the place it is about.
+        public void Say(Feed.Post p)
+        {
+            var b = new VisualElement(); b.AddToClassList("panel"); b.AddToClassList("post"); b.AddToClassList("post-new");
+            posts.Insert(0, b);
+            var color = Color.HSVToRGB((p.Who.GetHashCode() & 255) / 255f, 0.65f, 1f);
+            var row = Box(b, "row");
+            var face = Text(row, p.Who.Substring(0, 1).ToUpperInvariant(), "face", "bold");
+            face.style.backgroundColor = new Color(color.r * 0.45f, color.g * 0.45f, color.b * 0.45f); face.style.color = Color.Lerp(color, Color.white, 0.6f);
+            Text(row, "@" + p.Who, "bold", "who").style.color = Color.Lerp(color, Color.white, 0.35f);
+            Text(row, $"{p.Likes} likes", "dim", "likes");
+            Text(b, p.Text, "wrap", "said");
+            if (p.Need.HasValue)
+            {
+                var chip = Box(b, "row", "about");
+                chip.Add(new Glyph(Glyph.Of(p.Need.Value), Glyph.ColorOf(p.Need.Value), 17));
+                Text(chip, $"{Texts.NeedName(p.Need.Value)} {Pct(p.Value)}%", "bold").style.color = Palette.MoodColor(p.Value);
+                if (!p.Happy) Text(chip, "Click to see who", "dim");
+            }
+            if (p.Place != null) b.RegisterCallback<ClickEvent>(e => OpenPost?.Invoke(p)); else b.pickingMode = PickingMode.Ignore;
+            b.schedule.Execute(() => b.RemoveFromClassList("post-new")).StartingIn(30);
+            while (posts.childCount > Posts) posts.RemoveAt(posts.childCount - 1);
+            Sound.Play("message", 0.25f, p.Happy ? 1.35f : 1.05f);
+        }
+
+        // ------------------------------------------------------------ name tags in the city
+
+        public struct NameTag { public Vector3 At; public Icon Icon; public Color Color; public string Text; public bool Small; }
+        readonly List<(VisualElement box, Vector3 at)> tags = new List<(VisualElement, Vector3)>();
+        List<NameTag> tagsNow;
+
+        /// Puts little signs on places; null removes them. The same list object is not rebuilt.
+        public void Tags(List<NameTag> list)
+        {
+            if (list == tagsNow) return;
+            tagsNow = list;
+            foreach (var t in tags) t.box.RemoveFromHierarchy();
+            tags.Clear();
+            if (list == null) return;
+            foreach (var t in list)
+            {
+                var b = Box(pops, "tag"); b.pickingMode = PickingMode.Ignore;
+                if (t.Small) b.AddToClassList("tag-small");
+                b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = t.Color;
+                b.Add(new Glyph(t.Icon, t.Color, t.Small ? 17 : 20));
+                if (t.Text != null) { var l = Text(b, t.Text, "bold"); l.style.marginLeft = 5; l.style.color = Color.Lerp(t.Color, Color.white, 0.55f); }
+                b.style.visibility = Visibility.Hidden;
+                tags.Add((b, t.At));
             }
         }
 
@@ -148,62 +237,164 @@ namespace Hexpunk.View
             gaugeNum.text = m == 0 ? Pct(shown.Mood) : $"{Pct(shown.Mood)}<size=20><color=#{Hex(m > 0 ? Palette.Good : Palette.Bad)}>{(m > 0 ? "+" : "")}{m}</color></size>";
         }
 
-        // ------------------------------------------------------------ inbox: things to decide on top
+        // ------------------------------------------------------------ right side: decide, goals, news, upgrades
+
+        public Action<Contract> LookAtGoal;
+        Contract flash; float flashUntil;
+
+        /// Marks a goal that was just accepted, so the eye finds where the choice went.
+        public void Flash(Contract c) { flash = c; flashUntil = Time.unscaledTime + 4f; }
+
+        void Header(string text, string extra = null)
+        {
+            var row = Box(inbox, "row", "section");
+            Text(row, text, "section-name");
+            if (extra != null) Text(row, extra, "dim").style.marginLeft = 8;
+        }
+
+        static VisualElement Badge(VisualElement parent, string text, Color color)
+        {
+            var b = Text(parent, text, "badge", "bold");
+            b.style.backgroundColor = new Color(color.r * 0.3f, color.g * 0.3f, color.b * 0.3f, 1f);
+            b.style.color = Color.Lerp(color, Color.white, 0.55f);
+            return b;
+        }
+
+        static readonly Color Gold = new Color(1f, 0.72f, 0.2f);
+
+        static (Icon, Color) IconOf(Contract c)
+        {
+            switch (c.Goal)
+            {
+                case Goal.District: return ((Icon)(int)c.Type, Palette.Main[(int)c.Type]);
+                case Goal.Need: return (Glyph.Of(c.Need), Glyph.ColorOf(c.Need));
+                case Goal.People: return (Icon.People, Palette.Main[0]);
+                case Goal.Linked: return (Icon.Maglev, Palette.Main[(int)Edge.Maglev]);
+                default: return (Icon.Star, Gold);
+            }
+        }
+
+        static string Size(Contract c, int now) => c.Goal == Goal.Need ? $"{now}% of {c.Target}%" : $"{now} of {c.Target}";
 
         public void ShowInbox(Game g)
         {
             inbox.Clear();
+            int waiting = (g.ContractOffer != null ? 1 : 0) + (g.TechOffer != null ? 1 : 0);
+            bool market = g.Event != null && g.Event.Kind == Happening.BlackMarket && g.Turn >= g.Event.Starts;
+            if (waiting > 0 || market) Header("DECIDE", waiting + (market ? 1 : 0) > 1 ? $"{waiting + (market ? 1 : 0)} waiting" : "take your time");
+
             if (g.ContractOffer != null)
             {
-                var n = Note("Choose a contract", Palette.Main[(int)Edge.Maglev], true, Icon.Star);
+                var n = Note("New goal: pick 1 of 2", Gold, true, Icon.Star);
+                Text(n, "Goals earn you more tiles.", "dim", "wrap");
                 for (int i = 0; i < g.ContractOffer.Length; i++)
                 {
                     var c = g.ContractOffer[i]; int k = i;
-                    var b = Click(n, "", () => Decide(Move.Pick(MoveKind.Contract, k)), "choice");
-                    var head = Text(b, Texts.Voice[(int)c.Faction], "bold"); head.style.color = Palette.Factions[(int)c.Faction];
-                    Text(b, Texts.Goal(c), "wrap");
-                    Text(b, $"+{c.Cards} tiles, {Texts.Faction[(int)c.Faction]} favor", "dim");
+                    var (icon, color) = IconOf(c);
+                    var o = Box(n, "option");
+                    var head = Box(o, "row"); head.Add(new Glyph(icon, color, 24));
+                    Text(head, Texts.Goal(c), "bold", "wrap", "option-name");
+                    if (c.Goal != Goal.People && c.Goal != Goal.Perfects) Text(o, $"Now {Size(c, c.Progress(g))}", "dim");
+                    var row = Box(o, "row"); row.style.marginTop = 7;
+                    Badge(row, $"+{c.Cards} tiles", Gold);
+                    int have = g.Favor[(int)c.Faction];
+                    var heart = Badge(row, $"{Texts.Faction[(int)c.Faction]} {Mathf.Min(have + 1, Factions.LandmarkFavor)}/{Factions.LandmarkFavor}", Palette.Factions[(int)c.Faction]); heart.style.marginLeft = 6;
+                    var gap = Box(row); gap.style.flexGrow = 1;
+                    Click(row, "Take it", () => Decide(Move.Pick(MoveKind.Contract, k)), "small-btn", "take");
+                    Text(o, FavorHint(c.Faction, have), "dim", "wrap", "tiny");
                 }
             }
-            if (g.TechOffer != null)
+            else if (g.TechOffer != null)
             {
-                var n = Note("Research done: pick one", Palette.Main[(int)Edge.Science], true, Icon.Science);
+                var n = Note("City upgrade: pick 1 of 2", Palette.Main[(int)Edge.Science], true, Icon.Science);
+                Text(n, "Your labs finished their research. It lasts for the whole game.", "dim", "wrap");
                 for (int i = 0; i < g.TechOffer.Length; i++)
                 {
                     int k = i;
-                    var b = Click(n, "", () => Decide(Move.Pick(MoveKind.Tech, k)), "choice");
-                    Text(b, Texts.TechName(g.TechOffer[i]), "bold");
-                    Text(b, Texts.TechEffect(g.TechOffer[i]), "wrap", "dim");
+                    var o = Box(n, "option");
+                    Text(o, Texts.TechName(g.TechOffer[i]), "bold");
+                    Text(o, Texts.TechEffect(g.TechOffer[i]), "wrap", "dim");
+                    var row = Box(o, "row"); row.style.justifyContent = Justify.FlexEnd;
+                    Click(row, "Take it", () => Decide(Move.Pick(MoveKind.Tech, k)), "small-btn", "take");
                 }
             }
-            if (g.Event != null)
-            {
-                bool on = g.Turn >= g.Event.Starts, market = g.Event.Kind == Happening.BlackMarket;
-                var color = g.Event.Kind == Happening.NeonFestival ? Palette.Second[0] : market ? Palette.Main[(int)Edge.Any] : new Color(1f, 0.45f, 0.2f);
-                var n = Note(Texts.EventName(g.Event.Kind), color, market && on, Icon.Bolt);
-                Text(n, Texts.EventEffect(g.Event, g), "wrap");
-                if (!on) Text(n, Turns("Starts in", g.Event.Starts - g.Turn), "dim");
-                else if (market)
-                {
-                    Text(n, Describe(g.Event.Card), "wrap", "dim");
-                    var buy = Click(n, $"Buy it for {CityEvent.Price} tiles", () => Decide(Move.Pick(MoveKind.Market, 1)), "choice");
-                    if (g.Stack < CityEvent.Price) { buy.SetEnabled(false); buy.text = $"Costs {CityEvent.Price} tiles, your stack has {g.Stack}"; }
-                    Click(n, "No deal", () => Decide(Move.Pick(MoveKind.Market, 0)), "choice");
-                }
-                else Text(n, Turns("Ends in", g.Event.Ends - g.Turn), "dim");
-            }
+
+            Header("YOUR GOALS", g.Contracts.Count == 0 ? "none yet" : $"{g.Contracts.Count} of 3");
             foreach (var c in g.Contracts)
             {
-                var n = Note(Texts.Goal(c), Palette.Factions[(int)c.Faction], false, null);
-                var row = Box(n, "row");
-                row.style.marginTop = 6;
+                var (icon, color) = IconOf(c);
                 int now = Mathf.Min(c.Progress(g), c.Target);
+                bool isNew = c == flash && Time.unscaledTime < flashUntil;
+                var n = Note(Texts.Goal(c), color, isNew, icon);
+                if (isNew) { n.AddToClassList("note-new"); n.schedule.Execute(() => n.RemoveFromClassList("note-new")).StartingIn(3000); }
+                var row = Box(n, "row"); row.style.marginTop = 6;
                 var fill = Box(Box(row, "bar"), "bar-fill");
-                fill.style.width = Length.Percent(100f * now / Mathf.Max(1, c.Target));
-                fill.style.backgroundColor = Palette.Factions[(int)c.Faction];
-                Text(row, $"{now}/{c.Target}", "need-val", "num");
-                Text(n, $"{Texts.Faction[(int)c.Faction]}: +{c.Cards} tiles. Ends in {c.Expires - g.Turn}", "dim");
+                fill.style.width = Length.Percent(100f * now / Mathf.Max(1, c.Target)); fill.style.backgroundColor = color;
+                Text(row, Size(c, now), "goal-val", "num");
+                var foot = Box(n, "row"); foot.style.marginTop = 6;
+                Badge(foot, $"+{c.Cards} tiles", Gold);
+                int left = c.Expires - g.Turn;
+                var t = Text(foot, left == 1 ? "last turn" : $"{left} turns left", "dim"); t.style.marginLeft = 9;
+                if (left <= 6) t.style.color = Palette.Bad;
+                var goal = c;
+                n.pickingMode = PickingMode.Position;
+                n.RegisterCallback<PointerEnterEvent>(e => { LookAtGoal?.Invoke(goal); SideTip(Texts.Goal(goal), color, new List<string> { Texts.GoalHelp(goal), $"From {Texts.Voice[(int)goal.Faction]}." }); });
+                n.RegisterCallback<PointerLeaveEvent>(e => { LookAtGoal?.Invoke(null); SideTip(null, default, null); });
             }
+
+            if (g.Event != null)
+            {
+                Header("CITY NEWS");
+                bool on = g.Turn >= g.Event.Starts;
+                var color = g.Event.Kind == Happening.NeonFestival ? Palette.Second[0] : g.Event.Kind == Happening.BlackMarket ? Palette.Main[(int)Edge.Any] : new Color(1f, 0.45f, 0.2f);
+                var n = Note(Texts.EventName(g.Event.Kind), color, market, Icon.Bolt);
+                Text(n, Texts.EventEffect(g.Event, g), "wrap", "dim");
+                if (market)
+                {
+                    Text(n, Describe(g.Event.Card), "wrap");
+                    var row = Box(n, "row"); row.style.justifyContent = Justify.FlexEnd;
+                    Click(row, "No deal", () => Decide(Move.Pick(MoveKind.Market, 0)), "small-btn");
+                    var buy = Click(row, $"Buy for {CityEvent.Price} tiles", () => Decide(Move.Pick(MoveKind.Market, 1)), "small-btn", "take"); buy.style.marginLeft = 8;
+                    if (g.Stack < CityEvent.Price) { buy.SetEnabled(false); buy.text = $"Costs {CityEvent.Price} tiles, you have {g.Stack}"; }
+                }
+                else Text(n, on ? Turns("Over in", g.Event.Ends - g.Turn) : Turns("Starts in", g.Event.Starts - g.Turn), "bold");
+            }
+
+            if (g.Known.Count > 0)
+            {
+                Header("CITY UPGRADES");
+                var wrap = Box(inbox, "upgrades");
+                foreach (var t in g.Known)
+                {
+                    var tech = t;
+                    var chip = Box(wrap, "upgrade");
+                    Text(chip, Texts.TechName(t));
+                    chip.RegisterCallback<PointerEnterEvent>(e => SideTip(Texts.TechName(tech), Palette.Main[(int)Edge.Science], new List<string> { Texts.TechEffect(tech) }));
+                    chip.RegisterCallback<PointerLeaveEvent>(e => SideTip(null, default, null));
+                }
+            }
+        }
+
+        /// What working for a faction leads to.
+        static string FavorHint(Faction f, int have)
+        {
+            string who = Texts.Faction[(int)f];
+            if (have + 1 < Factions.PackFavor) return $"{Factions.PackFavor} goals for {who}: stronger tiles";
+            if (have + 1 == Factions.PackFavor) return $"This one unlocks stronger {who} tiles!";
+            if (have + 1 < Factions.LandmarkFavor) return $"{Factions.LandmarkFavor} goals for {who}: {Texts.LandmarkName(Factions.Landmarks[(int)f])}";
+            if (have + 1 == Factions.LandmarkFavor) return $"This one earns you the {Texts.LandmarkName(Factions.Landmarks[(int)f])}!";
+            return $"{who} already gave you everything they have";
+        }
+
+        VisualElement sideTip;
+        void SideTip(string head, Color color, List<string> lines)
+        {
+            if (sideTip == null) { sideTip = Box(frame, "panel", "tip", "side-tip"); sideTip.pickingMode = PickingMode.Ignore; }
+            Show(sideTip, head != null);
+            if (head == null) return;
+            sideTip.Clear();
+            Text(sideTip, head, "note-title", "wrap").style.color = Color.Lerp(color, Color.white, 0.3f);
+            foreach (var l in lines) Text(sideTip, l, "tip-line");
         }
 
         static string Turns(string lead, int n) => $"{lead} {n} {(n == 1 ? "tile" : "tiles")}";
@@ -233,6 +424,7 @@ namespace Hexpunk.View
         public void ShowHand(Game g, int selected, int rot)
         {
             hand.Clear();
+            CardTip(null, null, null);
             var stack = Box(hand, "panel", "stack");
             var row = Box(stack, "row");
             row.Add(new Glyph(Icon.Cards, new Color(0.75f, 0.75f, 1f), 26));
@@ -248,18 +440,23 @@ namespace Hexpunk.View
                 img.AddToClassList("card-art");
                 card.Add(img);
                 card.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) PickCard(k); });
+                card.RegisterCallback<PointerEnterEvent>(e => CardTip(card, c, g.Mods));
+                card.RegisterCallback<PointerLeaveEvent>(e => CardTip(null, null, null));
                 if (c.Landmark != Landmark.None) { Text(card, Texts.LandmarkName(c.Landmark), "bold"); Tag(card, "Landmark", Palette.Main[(int)Edge.Any]); }
                 else
                 {
-                    var chips = Box(card, "card-chips"); chips.pickingMode = PickingMode.Ignore;
-                    for (int e = 0; e < 9; e++)
+                    var chips = Box(card, "card-names"); chips.pickingMode = PickingMode.Ignore;
+                    var sides = new List<int>();
+                    for (int e = 0; e < 9; e++) if (c.Count((Edge)e) > 0) sides.Add(e);
+                    sides.Sort((a, b) => (a >= 7 ? -1 : c.Count((Edge)a)) == (b >= 7 ? -1 : c.Count((Edge)b)) ? a - b : (b >= 7 ? -1 : c.Count((Edge)b)) - (a >= 7 ? -1 : c.Count((Edge)a)));
+                    foreach (int e in sides)
                     {
-                        int n = c.Count((Edge)e);
-                        if (n == 0) continue;
-                        var chip = Box(chips, "chip"); chip.pickingMode = PickingMode.Ignore;
-                        chip.Add(new Glyph((Icon)e, Palette.Main[e], 21));
-                        if (e < 7) Text(chip, n.ToString(), "num").style.marginLeft = 4;
+                        var chip = Box(chips, "name-row"); chip.pickingMode = PickingMode.Ignore;
+                        chip.Add(new Glyph((Icon)e, Palette.Main[e], 20));
+                        var name = Text(chip, e < 7 ? $"{Advisor.Name((Edge)e)} {c.Count((Edge)e)}" : Advisor.Name((Edge)e), "bold");
+                        name.style.color = Color.Lerp(Palette.Main[e], Color.white, 0.5f);
                     }
+                    if (sides.Count > 3) chips.AddToClassList("card-names-many");
                     if (c.Brand.HasValue) Tag(card, $"{Texts.Faction[(int)c.Brand.Value]} x{c.Power:0.#}", Palette.Factions[(int)c.Brand.Value]);
                     else if (c.Fitted) Tag(card, "Made to fit", new Color(1f, 0.68f, 0.15f));
                     else if (c.Power > 1f) Tag(card, $"Black market x{c.Power:0.#}", Palette.Main[(int)Edge.Any]);
@@ -274,6 +471,21 @@ namespace Hexpunk.View
             Text(swap, g.CanRecycle ? "New hand" : "No tiles left").style.marginLeft = 6;
             swap.SetEnabled(g.CanRecycle);
             Text(tools, "costs 1 tile", "dim").style.marginTop = 4;
+        }
+
+        VisualElement cardTip;
+        void CardTip(VisualElement card, Card c, Modifiers m)
+        {
+            if (cardTip == null) { cardTip = Box(frame, "panel", "tip"); cardTip.pickingMode = PickingMode.Ignore; }
+            Show(cardTip, card != null);
+            if (card == null) return;
+            cardTip.Clear();
+            Text(cardTip, "This tile brings", "note-title");
+            foreach (var l in c.Landmark != Landmark.None ? new List<string> { Texts.LandmarkEffect(c.Landmark), "It fits anywhere." } : Texts.Brings(c, m)) Text(cardTip, l, "tip-line");
+            if (c.Fitted) Text(cardTip, "Made for one gap in your city. Look for the golden place.", "tip-line").style.color = Gold;
+            if (c.Power > 1f) Text(cardTip, $"Everything on it counts {c.Power:0.#} times.", "tip-line").style.color = Gold;
+            var at = frame.WorldToLocal(card.worldBound.position);
+            cardTip.style.left = at.x - 40; cardTip.style.bottom = frame.layout.height - at.y + 34; cardTip.style.top = StyleKeyword.Auto;
         }
 
         static void Tag(VisualElement card, string text, Color color)
@@ -324,6 +536,15 @@ namespace Hexpunk.View
         {
             var cam = Camera.main;
             if (cam == null || root?.panel == null) return;
+            // Old posts make room when the legend above needs it.
+            if (posts.childCount > 1 && feed.worldBound.yMin < legend.worldBound.yMax + 6f) posts.RemoveAt(posts.childCount - 1);
+            foreach (var (b, at) in tags)
+            {
+                var s = cam.WorldToScreenPoint(at);
+                var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(s.x, Screen.height - s.y));
+                b.style.left = p.x - b.layout.width * 0.5f; b.style.top = p.y - b.layout.height * 0.5f;
+                b.style.visibility = s.z > 0 && !float.IsNaN(b.layout.width) && b.layout.width > 0 ? Visibility.Visible : Visibility.Hidden;
+            }
             for (int i = floating.Count - 1; i >= 0; i--)
             {
                 var (l, at, born) = floating[i];
@@ -366,7 +587,7 @@ namespace Hexpunk.View
             Choose(s, "Picture", "quality", new[] { "Fast", "Good", "Best" }, new[] { 0f, 1f, 2f }, 2);
             Choose(s, "Window", "window", new[] { "Full screen", "Window" }, new[] { 1f, 0f }, 0);
             var keys = Box(s, "keys");
-            foreach (var k in new[] { ("Left click", "place the tile"), ("R, right click", "turn it"), ("1 to 4", "pick a card"), ("W A S D", "move"), ("Right drag, Q E", "look around"), ("Wheel", "zoom"), ("H", "hide panels"), ("N", "next song") })
+            foreach (var k in new[] { ("Left click", "place the tile"), ("R, right click", "turn it"), ("1 to 4", "pick a card"), ("W A S D", "move"), ("Right drag, Q E", "look around"), ("Wheel", "zoom"), ("L", "names on or off"), ("H", "hide panels"), ("N", "next song") })
             { var r = Box(keys, "key-row"); Text(r, k.Item1, "key-name"); Text(r, k.Item2, "dim"); }
             var row = Box(s, "row"); row.style.justifyContent = Justify.Center; row.style.marginTop = 20;
             Click(row, "Back", () => { Show(pause, false); Resume(); }, "big-btn").style.width = 230;
@@ -439,6 +660,16 @@ namespace Hexpunk.View
             var buttons = Box(s, "row"); buttons.style.justifyContent = Justify.Center;
             Click(buttons, "New city", () => { Show(over, false); NewGame(); }, "big-btn").style.width = 230;
             Click(buttons, "Title", () => { Show(over, false); ToTitle(); }, "big-btn").style.width = 230;
+        }
+
+        /// Where a button with this text is on the screen; for tests with the virtual mouse.
+        public Vector2? ButtonAt(string text)
+        {
+            Button found = null;
+            root.Query<Button>().ForEach(b => { if (found == null && b.text == text && b.worldBound.width > 0 && b.enabledInHierarchy) found = b; });
+            if (found == null) return null;
+            var c = found.worldBound.center; float k = Screen.height / root.layout.height;
+            return new Vector2(c.x * k, Screen.height - c.y * k);
         }
 
         public void HideAll(bool hidden) => root.style.opacity = hidden ? 0f : 1f;

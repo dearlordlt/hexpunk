@@ -1,4 +1,4 @@
-:root { --ink: rgb(232, 236, 255); --dim: rgb(150, 152, 190); --glass: rgba(11, 8, 28, 0.94); --edge: rgba(120, 90, 255, 0.35); --cyan: rgb(70, 245, 230); --pink: rgb(255, 60, 165); }
+:root { --ink: rgb(232, 236, 255); --dim: rgb(150, 152, 190); --glass: rgba(11, 8, 28, 0.985); --edge: rgba(120, 90, 255, 0.35); --cyan: rgb(70, 245, 230); --pink: rgb(255, 60, 165); }
 .root { flex-grow: 1; align-items: center; color: var(--ink); -unity-font-definition: resource("Fonts/Gabarito-Medium"); font-size: 19px; }
 .frame { flex-grow: 1; width: 100%; max-width: 2300px; }
 .panel { background-color: var(--glass); border-radius: 14px; border-width: 1px; border-color: var(--edge); padding: 14px 16px; }
@@ -20,6 +20,45 @@
 .bar-fill { height: 100%; border-radius: 5px; transition: width 0.5s ease-out; }
 .need-val { width: 82px; -unity-text-align: middle-right; font-size: 17px; }
 
+.section { align-self: flex-start; margin: 2px 0 6px 0; padding: 3px 11px; border-radius: 11px; background-color: rgba(9, 6, 24, 0.95); }
+.section-name { font-size: 16px; letter-spacing: 3px; color: var(--cyan); -unity-font-definition: resource("Fonts/Gabarito-Bold"); }
+.inbox Label, .legend Label, .tag Label, .tip Label { margin: 0; padding: 0; }
+.option { background-color: rgb(30, 23, 62); border-width: 1px; border-color: rgb(74, 60, 130); border-radius: 10px; padding: 9px 12px; margin-top: 9px; }
+.option-name { flex-shrink: 1; margin-left: 9px; }
+.inbox .option-name { margin-left: 9px; }
+.badge { font-size: 16px; padding: 2px 9px; border-radius: 9px; }
+.inbox .badge { padding: 2px 9px; }
+.tiny { font-size: 15px; }
+.inbox .tiny { margin-top: 6px; }
+.inbox .take { background-color: rgb(16, 92, 104); border-color: var(--cyan); padding: 6px 16px; }
+.inbox .take:hover { background-color: rgb(24, 140, 150); }
+.goal-val { width: 112px; -unity-text-align: middle-right; font-size: 16px; }
+.note-new { background-color: rgb(20, 74, 84); border-color: var(--cyan); }
+.upgrades { flex-direction: row; flex-wrap: wrap; }
+.upgrade { background-color: rgba(26, 18, 58, 0.96); border-width: 1px; border-color: rgb(96, 66, 190); border-radius: 9px; padding: 3px 9px; margin: 0 6px 6px 0; font-size: 16px; }
+.side-tip { right: 396px; top: 24px; left: auto; }
+.legend { position: absolute; left: 26px; top: 384px; width: 326px; padding: 10px 16px 12px 16px; }
+.legend-head { flex-direction: row; justify-content: space-between; align-items: center; background-color: rgba(0, 0, 0, 0); border-width: 0; padding: 2px 0; margin: 0; color: var(--ink); }
+.legend-row { height: 27px; font-size: 17px; }
+.legend .legend-name { width: 88px; margin-left: 10px; }
+.feed { position: absolute; left: 26px; bottom: 14px; width: 326px; }
+.feed Label { margin: 0; padding: 0; }
+.post { padding: 9px 13px 10px 13px; margin-bottom: 7px; transition: opacity 0.35s, translate 0.35s ease-out, border-color 0.12s; }
+.post:hover { border-color: var(--cyan); }
+.post-new { opacity: 0; translate: -60px 0; }
+.face { width: 25px; height: 25px; border-radius: 13px; font-size: 15px; -unity-text-align: middle-center; }
+.feed .who { margin-left: 8px; font-size: 16px; flex-grow: 1; }
+.likes { font-size: 14px; }
+.feed .said { margin-top: 5px; font-size: 17px; }
+.about { margin-top: 5px; font-size: 15px; }
+.about Label { margin-left: 7px; }
+.tag { position: absolute; flex-direction: row; align-items: center; padding: 3px 9px; border-radius: 13px; border-width: 2px; background-color: rgba(9, 6, 24, 0.94); font-size: 17px; }
+.tag-small { padding: 2px; border-width: 1px; border-radius: 12px; }
+.card-names { align-items: flex-start; margin-top: 2px; }
+.card-names-many { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 0 6px; }
+.name-row { flex-direction: row; align-items: center; height: 24px; margin: 0 5px; font-size: 18px; }
+.card-names-many .name-row { font-size: 16px; }
+.name-row Label { margin: 0 0 0 7px; padding: 0; }
 .inbox { position: absolute; right: 26px; top: 24px; width: 356px; }
 .note { margin-bottom: 10px; }
 .note-hot { border-width: 2px; }
@@ -29,11 +68,11 @@
 .choice:disabled { opacity: 0.45; }
 
 .hand { position: absolute; bottom: 18px; left: 0; right: 0; flex-direction: row; justify-content: center; align-items: flex-end; }
-.card { width: 206px; height: 246px; margin: 0 8px; background-color: rgba(13, 9, 32, 0.985); border-radius: 18px; border-width: 2px; border-color: rgba(130, 110, 230, 0.4); align-items: center; transition: translate 0.18s ease-out, border-color 0.15s, scale 0.18s ease-out; }
+.card { width: 206px; height: 262px; margin: 0 8px; background-color: rgba(13, 9, 32, 0.985); border-radius: 18px; border-width: 2px; border-color: rgba(130, 110, 230, 0.4); align-items: center; transition: translate 0.18s ease-out, border-color 0.15s, scale 0.18s ease-out; }
 .card:hover { translate: 0 -12px; border-color: rgba(190, 180, 255, 0.85); }
 .card-on { translate: 0 -30px; scale: 1.06 1.06; border-color: var(--cyan); }
 .card-on:hover { translate: 0 -30px; border-color: var(--cyan); }
-.card-art { width: 196px; height: 176px; margin-top: 4px; }
+.card-art { width: 196px; height: 166px; margin-top: 4px; }
 .card-chips { flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
 .chip { flex-direction: row; align-items: center; margin: 0 5px; font-size: 18px; }
 .card-tag { position: absolute; top: 8px; font-size: 14px; padding: 1px 9px; border-radius: 8px; background-color: rgba(8, 5, 22, 0.9); border-width: 1px; }
@@ -50,7 +89,7 @@
 .toasts { position: absolute; top: 26px; left: 0; right: 0; align-items: center; }
 .toast { padding: 9px 20px; margin-bottom: 8px; border-radius: 22px; background-color: rgba(10, 7, 26, 0.95); border-width: 2px; font-size: 21px; -unity-font-definition: resource("Fonts/Gabarito-Bold"); transition: opacity 0.4s, translate 0.3s ease-out; }
 .toast-new { opacity: 0; translate: 0 -24px; }
-.hint-row { position: absolute; bottom: 300px; left: 0; right: 0; align-items: center; }
+.hint-row { position: absolute; bottom: 318px; left: 0; right: 0; align-items: center; }
 .hint { color: rgb(205, 208, 240); font-size: 17px; padding: 5px 16px; border-radius: 15px; background-color: rgba(10, 7, 26, 0.9); }
 
 .screen { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; }

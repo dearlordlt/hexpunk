@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Hexpunk.View
 {
-    public enum Icon { Habitat, Industry, Commerce, Food, Fun, Park, Science, Road, Maglev, Any, People, Cards, Recycle, Bolt, Star }
+    public enum Icon { Habitat, Industry, Commerce, Food, Fun, Park, Science, Road, Maglev, Any, People, Cards, Recycle, Bolt, Star, Check, Cross }
 
     /// Small line icons, drawn as vectors so they stay sharp on any screen.
     public sealed class Glyph : VisualElement
@@ -73,6 +73,8 @@ namespace Hexpunk.View
                 case Icon.Cards: Loop(7, 6, 19, 6, 19, 21, 7, 21); Line(4, 17, 4, 3, 15, 3); break;
                 case Icon.Recycle: p.BeginPath(); p.Arc(new Vector2(12, 12) * s, 8 * s, -60f, 200f); p.Stroke(); Line(16.5f, 1.5f, 16.5f, 6, 12, 6.5f); break;
                 case Icon.Bolt: Loop(13, 2, 5, 14, 11, 14, 10, 22, 19, 9, 13, 9); break;
+                case Icon.Check: p.lineWidth = 3.6f * s; Line(4, 13, 10, 19, 20, 5); break;
+                case Icon.Cross: p.lineWidth = 3.6f * s; Line(6, 6, 18, 18); Line(18, 6, 6, 18); break;
                 case Icon.Star: Loop(12, 3, 21, 12, 12, 21, 3, 12); break;
             }
         }
