@@ -271,6 +271,7 @@ namespace Hexpunk.View
             Shader.SetGlobalVector("_HexHaze", RenderSettings.fogColor);
             float far = CameraRig.Distance;
             Shader.SetGlobalVector("unity_FogParams", new Vector4(far * 1.15f, 1f / (190f + far * 2f - gloom * 90f), 0, 0));
+            Shader.SetGlobalVector("_HexGlow", Color.Lerp(horizon, new Color(0.34f, 0.06f, 0.36f), 0.45f * Night * (1f - gloom)) * Mathf.Lerp(0.85f, 0.75f, Night));
             RenderSettings.reflectionIntensity = 0.75f;
 
             if (Mathf.Abs(mirrorNight - Night) > 0.04f)

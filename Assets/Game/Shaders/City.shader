@@ -55,8 +55,7 @@ Shader "Hexpunk/City"
                 float3 c = UniversalFragmentPBR(d, s, false, false, false, false, true, false, true).rgb;
 
                 // Haze: the far side of the city melts into the sky.
-                float dist = length(i.positionWS - _WorldSpaceCameraPos);
-                c = lerp(c, unity_FogColor.rgb, saturate((dist - unity_FogParams.x) * unity_FogParams.y) * 0.85);
+                c = Haze(c, i.positionWS);
                 c = lerp(c, _Ghost.rgb * (0.35 + dot(c, 0.5)), _Ghost.a);
                 return half4(c, 1);
             }

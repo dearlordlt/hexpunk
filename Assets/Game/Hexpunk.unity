@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1457583085
+--- !u!1 &300273581
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1457583087}
-  - component: {fileID: 1457583086}
+  - component: {fileID: 300273583}
+  - component: {fileID: 300273582}
   m_Layer: 0
   m_Name: Hexpunk
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1457583086
+--- !u!114 &300273582
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1457583085}
+  m_GameObject: {fileID: 300273581}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 69260f746addfc865aedeb7259a9618c, type: 3}
@@ -157,13 +157,13 @@ MonoBehaviour:
   GlowShader: {fileID: 4800000, guid: c29e26380ff0a72a7bc392ed244878c6, type: 3}
   Panel: {fileID: 11400000, guid: 24e4277ad5237a829859e88365bbc2e0, type: 2}
   Style: {fileID: 7433441132597879392, guid: 335944525ba4399c1b8e99ba457a1f65, type: 3}
---- !u!4 &1457583087
+--- !u!4 &300273583
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1457583085}
+  m_GameObject: {fileID: 300273581}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -176,4 +176,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1457583087}
+  - {fileID: 300273583}

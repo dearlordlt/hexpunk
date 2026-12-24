@@ -40,7 +40,14 @@ Shader "Hexpunk/Sea"
                 s.emission = _SeaGrid.rgb * grid * (0.16 + wave * 0.75) * exp(-dist * 0.006) * lerp(0.25, 1, _HexNight);
                 // No specular highlight: the moon on wet ground would be one white glare. Reflections carry the shine.
                 float3 c = UniversalFragmentPBR(d, s, false, false, false, false, true, false, true).rgb;
-                c = lerp(c, unity_FogColor.rgb, saturate((dist - 60) / 420));
+                // The low sun lays a broken path of light over the water.
+                float3 v = -d.viewDirectionWS; float az = atan2(v.x, v.z);
+                float ripple = Noise(float2(az * 95 + t * 0.4, log(dist + 1) * 62 - t * 1.8));
+                float width = 0.055 + 0.05 * ripple;
+                float path = smoothstep(width, width * 0.35, abs(az)) * smoothstep(0.35, 0.75, ripple) * smoothstep(70, 260, dist);
+                c += float3(1, 0.24, 0.42) * path * 0.75 * (1 - 0.8 * _HexGloom);
+                c = lerp(c, unity_FogColor.rgb, saturate((dist - 60) / 420) * 0.8);
+                c = lerp(c, _HexGlow.rgb, saturate((dist - 260) / 420));
                 return half4(c, 1);
             }
             ENDHLSL

@@ -10,6 +10,7 @@ CBUFFER_START(UnityPerMaterial)
 CBUFFER_END
 
 float _HexTime, _HexNight, _HexWet, _HexParty, _HexGloom;
+float4 _HexGlow;     // colour of the light over the horizon
 float4 _HexFaction;  // rgb tint of the ruling faction, a = how much of it shows
 
 // Surface kinds; keep in step with SurfaceKind in TileKit.cs
@@ -30,7 +31,13 @@ float4 _HexFaction;  // rgb tint of the ruling faction, a = how much of it shows
 #define K_GROUND 20
 
 float Hash1(float n) { return frac(sin(n * 127.1) * 43758.5453); }
-float Hash2(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+/// Bit-exact, so noise has no seams between cells.
+float Hash2(float2 p)
+{
+    uint2 q = asuint(p + 0.0); uint h = q.x * 374761393u + q.y * 668265263u;
+    h = (h ^ (h >> 15)) * 2246822519u; h = (h ^ (h >> 13)) * 3266489917u; h ^= h >> 16;
+    return (h & 0xffffffu) / 16777215.0;
+}
 float Noise(float2 p)
 {
     float2 i = floor(p), f = frac(p);
@@ -246,6 +253,15 @@ Look CityLook(CityOut i)
     o.glow = Vivid(o.glow, mood);
     o.albedo = lerp(o.albedo, dot(o.albedo, 0.33).xxx * 0.75, _HexGloom * 0.5);
     return o;
+}
+
+/// Air between the camera and things far away: thin up high, thick and lit from below near the water.
+float3 Haze(float3 c, float3 p)
+{
+    float dist = length(p - _WorldSpaceCameraPos);
+    c = lerp(c, unity_FogColor.rgb, saturate((dist - unity_FogParams.x) * unity_FogParams.y) * 0.62);
+    float far = saturate((dist - 230) / 420);
+    return lerp(c, _HexGlow.rgb, far * saturate(0.25 + 0.75 * exp(-max(p.y, 0) * 0.045)));
 }
 
 CityOut CityVertex(CityIn v)

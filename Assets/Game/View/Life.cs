@@ -18,7 +18,7 @@ namespace Hexpunk.View
         sealed class Rider
         {
             public readonly List<Leg> Path = new List<Leg>();
-            public float Travelled, Speed;      // in legs; every leg is about one hex long
+            public float Travelled, Speed, Age;      // in legs; every leg is about one hex long
             public int Cars, Model;
             public bool Ends;
         }
@@ -52,6 +52,8 @@ namespace Hexpunk.View
             holoParams = new RenderParams(holo) { worldBounds = world };
         }
 
+        public string Count() => $"cars {cars.Count} drawn {carA.At.Count + carB.At.Count}, train cars {train.At.Count}, people {person.At.Count}, sky cars {sky.At.Count}, drones {drone.At.Count}, police {police.At.Count}, balloons {balloon.At.Count}";
+
         public void Clear()
         {
             game = null;
@@ -80,8 +82,8 @@ namespace Hexpunk.View
                     });
             }
             float busy = Mathf.Clamp01(r.Pop / 900f);
-            Fit(cars, roads.Count == 0 ? 0 : Mathf.Min(260, Mathf.CeilToInt(roads.Count * Mathf.Lerp(0.8f, 2.1f, busy))), () => NewRider(roads, Edge.Road, 1, R(0.17f, 0.25f)));
-            Fit(trains, rails.Count == 0 ? 0 : Mathf.CeilToInt(rails.Count / 3.5f), () => NewRider(rails, Edge.Maglev, 3, R(0.5f, 0.62f)));
+            Fit(cars, roads.Count == 0 ? 0 : Mathf.Min(420, Mathf.CeilToInt(roads.Count * Mathf.Lerp(1.6f, 4.2f, busy))), () => NewRider(roads, Edge.Road, 1, R(0.17f, 0.25f)));
+            Fit(trains, rails.Count == 0 ? 0 : Mathf.CeilToInt(rails.Count / 1.8f), () => NewRider(rails, Edge.Maglev, 3, R(0.5f, 0.62f)));
             Fit(flyers, Mathf.Min(70, 3 + g.Board.Tiles.Count / 4), () => NewFlyer(7.5f, 15f, 0.05f));
             Fit(drones, Mathf.Min(60, g.Board.Tiles.Count / 3), () => NewFlyer(3f, 6f, 0.1f));
             int bad = 0;
@@ -119,15 +121,17 @@ namespace Hexpunk.View
         Rider NewRider(List<Tile> net, Edge kind, int length, float speed)
         {
             Tile tile = null; int from = -1;
+            // Cars may start anywhere and fade in; trains come from the end of a line.
+            bool anywhere = kind == Edge.Road;
             for (int tries = 0; tries < 24; tries++)
             {
                 tile = net[rng.Next(net.Count)];
                 var s = Sides(tile, kind);
                 from = s[rng.Next(s.Count)];
                 var n = game.Board.Get(tile.Pos.Neighbor(from));
-                if (n == null || n.At((from + 3) % 6) != kind || tries > 14) break;
+                if (n == null || n.At((from + 3) % 6) != kind || tries > 14 || anywhere) break;
             }
-            var r = new Rider { Speed = speed, Cars = length, Model = rng.Next(4) };
+            var r = new Rider { Speed = speed, Cars = length, Model = rng.Next(4), Travelled = anywhere ? R(0.05f, 0.9f) : -R(0f, 2f) };
             r.Path.Add(new Leg { Tile = tile, From = from, To = Exit(tile, from, kind) });
             return r;
         }
@@ -139,12 +143,39 @@ namespace Hexpunk.View
             return s.Count == 0 ? from : s[rng.Next(s.Count)];
         }
 
+        /// 1 on a free road, 0 right behind another car that leaves the tile the same way.
+        static float Room(List<Rider> riders, int me)
+        {
+            var a = riders[me];
+            if (a.Travelled <= 0f) return 1f;
+            int ka = Mathf.Min((int)a.Travelled, a.Path.Count - 1);
+            var la = a.Path[ka];
+            float ta = a.Travelled - ka, gap = 1f;
+            for (int i = 0; i < riders.Count; i++)
+            {
+                if (i == me) continue;
+                var b = riders[i];
+                if (b.Travelled <= 0f) continue;
+                int kb = Mathf.Min((int)b.Travelled, b.Path.Count - 1);
+                var lb = b.Path[kb];
+                float ahead;
+                if (lb.Tile == la.Tile && (lb.To == la.To || (lb.From == la.From && ta < 0.45f))) ahead = b.Travelled - kb - ta;
+                else if (lb.From == (la.To + 3) % 6 && lb.Tile.Pos.Equals(la.Tile.Pos.Neighbor(la.To))) ahead = b.Travelled - kb + 1f - ta;
+                else continue;
+                // Exactly level: the one with the lower number goes first, so nobody waits forever.
+                if (ahead < 0f || (ahead < 0.001f && i > me)) continue;
+                if (ahead < gap) gap = ahead;
+            }
+            return Mathf.Clamp01((gap - 0.17f) / 0.12f);
+        }
+
         void Ride(List<Rider> riders, List<Tile> net, Edge kind, float dt)
         {
             for (int i = riders.Count - 1; i >= 0; i--)
             {
                 var r = riders[i];
-                r.Travelled += r.Speed * dt;
+                r.Age += dt;
+                r.Travelled += r.Speed * dt * (kind == Edge.Road ? Room(riders, i) : 1f);
                 while (!r.Ends && r.Travelled >= r.Path.Count - 0.02f)
                 {
                     var last = r.Path[r.Path.Count - 1];
@@ -168,12 +199,12 @@ namespace Hexpunk.View
                     Vector3 f = TileMesher.Along(leg.From, leg.To, Mathf.Min(1f, t + 0.02f)) - TileMesher.Along(leg.From, leg.To, Mathf.Max(0f, t - 0.02f));
                     if (f.sqrMagnitude < 1e-6f) continue;
                     var look = Quaternion.LookRotation(f);
-                    float grow = Mathf.Clamp01(at * 5f) * (r.Ends ? Mathf.Clamp01((r.Path.Count - at) * 5f) : 1f);
+                    float grow = Mathf.Clamp01(at * 5f) * (r.Ends ? Mathf.Clamp01((r.Path.Count - at) * 5f) : 1f) * Mathf.Clamp01(r.Age * 1.5f);
                     p += Layout.World(leg.Tile.Pos);
                     if (kind == Edge.Road)
                     {
                         p += look * Vector3.right * 0.28f + Vector3.up * 0.04f;
-                        (r.Model == 0 ? carB : carA).At.Add(Matrix4x4.TRS(p, look, Vector3.one * grow * 1.3f));
+                        (r.Model == 0 ? carB : carA).At.Add(Matrix4x4.TRS(p, look, Vector3.one * grow * 1.15f));
                     }
                     else train.At.Add(Matrix4x4.TRS(p + Vector3.up * (TileMesher.TrackHeight + 0.06f), look, new Vector3(1, 1, 1) * grow));
                 }

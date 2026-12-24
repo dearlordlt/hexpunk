@@ -126,6 +126,15 @@ namespace Hexpunk.View
                         InputSystem.QueueStateEvent(keys, new KeyboardState()); yield return null; yield return null; break;
                     case "state": Debug.Log($"HEXPUNK state [{string.Join(" ", p)}] {main.StateLine()}"); break;
                     case "song": Debug.Log("HEXPUNK song " + Sound.NowPlaying); if (p.Length > 1) Sound.Skip(); break;
+                    case "road": case "rail":   // look at the tile with the longest straight line through it
+                        foreach (var t in main.Current.Board.Tiles)
+                        {
+                            var kind = p[0] == "road" ? Edge.Road : Edge.Maglev; int links = 0;
+                            for (int d = 0; d < 6; d++) { var n = main.Current.Board.Get(t.Pos.Neighbor(d)); if (t.At(d) == kind && n != null && n.At((d + 3) % 6) == kind) links++; }
+                            if (links >= 2) { main.Rig.Target = Layout.World(t.Pos); break; }
+                        }
+                        break;
+                    case "life": Debug.Log("HEXPUNK life " + main.LifeLine()); break;
                     case "party": main.Air.Party = 1f; break;
                     case "tilt": main.Rig.Tilt = F(p[1]); break;
                     case "wait": { float t = F(p[1]); while (t > 0f) { t -= Time.deltaTime; yield return null; } break; }

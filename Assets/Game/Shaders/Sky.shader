@@ -12,25 +12,24 @@ Shader "Hexpunk/Sky"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             float4 _Top, _Horizon, _Low;
-            float _HexTime, _HexNight, _HexGloom, _HexParty; float4 _HexHaze;
+            float _HexTime, _HexNight, _HexGloom, _HexParty; float4 _HexHaze, _HexGlow;
             struct V { float4 p : SV_POSITION; float3 d : TEXCOORD0; };
             V Vert(float4 p : POSITION) { V o; o.p = TransformObjectToHClip(p.xyz); o.d = p.xyz; return o; }
-            float H(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
+            float H(float2 p)
+            {
+    uint2 q = asuint(p + 0.0); uint h = q.x * 374761393u + q.y * 668265263u;
+    h = (h ^ (h >> 15)) * 2246822519u; h = (h ^ (h >> 13)) * 3266489917u; h ^= h >> 16;
+    return (h & 0xffffffu) / 16777215.0;
+            }
             float N(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f); return lerp(lerp(H(i), H(i + float2(1, 0)), f.x), lerp(H(i + float2(0, 1)), H(i + 1), f.x), f.y); }
 
-            // A far skyline: rows of towers with lit windows.
-            float3 Towers(float a, float y, float scale, float height, float dim, inout float3 c)
+            // The farthest city is only a soft silhouette; the towers in front of it are real (Horizon.cs).
+            float Ridge(float a, float y, float scale, float height)
             {
-                float x = a * scale, id = floor(x), h = pow(H(float2(id, scale)), 1.6) * height + 0.012;
-                if (y < h && y > -0.02)
-                {
-                    float2 w = float2(frac(x) * 4, y * 520);
-                    float lit = step(0.72, H(floor(w) + id * 7)) * step(0.25, frac(w.x)) * step(0.3, frac(w.y));
-                    float3 tint = H(float2(id, 3)) < 0.5 ? float3(1, 0.3, 0.75) : float3(0.25, 0.8, 1);
-                    c = lerp(_Horizon.rgb * 0.18, _Low.rgb, 0.4) * dim + lit * tint * 0.55 * _HexNight * dim;
-                    if (h - y < 0.0012) c += tint * _HexNight * 0.8 * dim;
-                }
-                return c;
+                float x = a * scale, id = floor(x), f = frac(x);
+                float h = pow(H(float2(id, scale)), 1.8) * height + height * 0.12;
+                h *= H(float2(id, 7)) < 0.4 ? 1 - 0.35 * step(0.55, abs(f - 0.5) * 2) : 1;      // some have stepped shoulders
+                return smoothstep(h + 0.0012, h - 0.0012, y);
             }
 
             half4 Frag(V i) : SV_Target
@@ -53,9 +52,11 @@ Shader "Hexpunk/Sky"
                 c += _Horizon.rgb * smoothstep(0.25, 0.7, cloud) * saturate(1 - y * 2.2) * 0.5;
                 float band = N(float2(a * 14 + _HexTime * 0.03, 1)) * 0.3 + 0.32;
                 c += lerp(float3(0.1, 1, 0.7), float3(0.7, 0.2, 1), saturate((y - band) * 5 + 0.5)) * exp(-pow((y - band) * 9, 2)) * _HexParty * _HexNight * 0.6 * N(float2(a * 160, _HexTime * 0.3));
-                Towers(a + 0.013, y, 330, 0.05, 0.6, c);
-                Towers(a, y, 230, 0.03, 1, c);
-                c = lerp(_HexHaze.rgb, c, smoothstep(-0.004, 0.0, y));
+                c = lerp(c, lerp(_HexGlow.rgb, c, 0.45), Ridge(a, y, 610, 0.05) * 0.8);
+                c = lerp(c, lerp(_HexGlow.rgb, c, 0.2), Ridge(a + 0.31, y, 430, 0.036) * 0.8);
+                // Light of a million windows in the mist.
+                c = lerp(c, _HexGlow.rgb, exp(-max(y, 0) * 38) * 0.9);
+                c = lerp(_HexGlow.rgb, c, smoothstep(-0.002, 0.0, y));
                 return half4(c, 1);
             }
             ENDHLSL

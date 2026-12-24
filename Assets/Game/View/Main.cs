@@ -52,6 +52,7 @@ namespace Hexpunk.View
             view = Child<CityView>("City"); view.Setup(mesher, city, holo);
             life = Child<Life>("Life"); life.Setup(Kit, city, holo);
             air = Child<Atmosphere>("Atmosphere"); air.Setup(cam, SkyShader, SeaShader, RainShader, GlowShader);
+            Child<Horizon>("Horizon").Setup(Kit, city, holo, cam);
             rig = Child<CameraRig>("Camera rig"); rig.Cam = cam;
             sound = Child<Sound>("Sound");
             art = Child<CardArt>("Cards"); art.Setup(mesher, city, holo);
@@ -388,6 +389,7 @@ namespace Hexpunk.View
         // ------------------------------------------------------------ for automatic pictures
 
         public Game Current => game;
+        public string LifeLine() => life.Count();
         public void ContinueSaved() => LoadSaved();
         public string StateLine() => $"{mode} turn {game.Turn} stack {game.Stack} hand {game.Hand.Count} selected {selected + 1} turned {rot} zoom {rig.Zoom:0} yaw {rig.Yaw:0} contracts {game.Contracts.Count} pause {hud.PauseOpen} focus {Application.isFocused}";
         public Atmosphere Air => air;
